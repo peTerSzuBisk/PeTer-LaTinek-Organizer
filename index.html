@@ -1270,7 +1270,8 @@
           <option value="LaTinek">LaTinek</option>
           <option value="PeTer">PeTer</option>
           <option value="LaTinek & PeTer">LaTinek &amp; PeTer</option>
-          <option value="Tata Mateusza">Tata Mateusza</option>
+          <option value="Mama">Mama</option>
+          <option value="Tata">Tata</option>
         </select>
       </div>
     </div>
@@ -1682,7 +1683,8 @@ const PROFILES = [
   { id: 'latinek', label: '1. LaTinek', short: 'LaTinek', desc: 'Indywidualny widok LaTinka' },
   { id: 'peter', label: '2. PeTer', short: 'PeTer', desc: 'Indywidualny widok PeTera' },
   { id: 'both', label: '3. LaTinek & PeTer', short: 'LaTinek & PeTer', desc: 'Wspólny budżet domowy' },
-  { id: 'tata', label: '4. Tata Mateusza', short: 'Tata Mateusza', desc: 'Osobne rozliczenia (domyślnie poza Sumą)' }
+  { id: 'mama', label: '4. Mama', short: 'Mama', desc: 'Osobny profil Mamy' },
+  { id: 'tata', label: '5. Tata', short: 'Tata', desc: 'Osobny profil Taty (domyślnie poza Sumą)' }
 ];
 
 const THEMES = {
@@ -2453,7 +2455,7 @@ function handlePlanStatusChange(planId, newStatus) {
     if (otherW) selTo.value = otherW.id;
 
     document.getElementById('settleDate').value = todayISO(0);
-    document.getElementById('settlePayer').value = p.profile === 'latinek' ? 'LaTinek' : (p.profile === 'tata' ? 'Tata Mateusza' : 'PeTer');
+    document.getElementById('settlePayer').value = p.profile === 'latinek' ? 'LaTinek' : (p.profile === 'mama' ? 'Mama' : (p.profile === 'tata' ? 'Tata' : 'PeTer'));
     openModal('modalSettle');
   } else {
     revertLinkedPlanTx(p);
@@ -3859,6 +3861,7 @@ const DEFAULT_PROFILE_EMOJIS = {
   latinek: '🐻',
   peter: '😎',
   both: '🤝',
+  mama: '🌷',
   tata: '👴'
 };
 
@@ -4034,12 +4037,13 @@ function orgMoveTaskStatus(taskId, newStatus) {
 }
 
 function orgTataNoticeHTML() {
-  if (state.activeProfile !== 'tata') return '';
+  if (state.activeProfile !== 'tata' && state.activeProfile !== 'mama') return '';
+  const profName = getProfileObj(state.activeProfile).short;
   return `
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <div>
-        <div class="card-title">Profil „Tata Mateusza” działa głównie w Budżecie</div>
-        <div class="card-sub">Przełącz na Budżet, aby zobaczyć jego portfel, albo wróć do widoku Wszyscy w Zadaniach.</div>
+        <div class="card-title">Profil „${esc(profName)}” działa głównie w Budżecie</div>
+        <div class="card-sub">Przełącz na Budżet, aby zobaczyć portfel, albo wróć do widoku Wszyscy w Zadaniach.</div>
       </div>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-soft btn-sm" onclick="selectProfile('all')">Wszyscy</button>
