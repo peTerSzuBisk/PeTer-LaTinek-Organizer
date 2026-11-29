@@ -591,6 +591,31 @@
   .sync-dot.busy { background: var(--warn); }
   .sync-dot.err { background: var(--danger); }
 
+
+  /* === AWATARY UŻYTKOWNIKÓW (IKONA / ZDJĘCIE) === */
+  .user-av {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; overflow: hidden; flex-shrink: 0;
+    background: var(--accent-soft); color: var(--text);
+    border: 1.5px solid var(--border);
+    vertical-align: middle; line-height: 1;
+  }
+  .user-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .user-av.xs { width: 18px; height: 18px; font-size: 11px; border-width: 1px; }
+  .user-av.sm { width: 22px; height: 22px; font-size: 13px; border-width: 1px; }
+  .user-av.md { width: 36px; height: 36px; font-size: 18px; }
+  .user-av.lg { width: 76px; height: 76px; font-size: 36px; border-width: 2px; border-color: var(--accent); box-shadow: 0 8px 22px var(--accent-soft); }
+  .emoji-pick-grid {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px;
+    max-height: 175px; overflow-y: auto; padding: 2px;
+  }
+  .emoji-pick-btn {
+    height: 40px; border-radius: 11px; border: 1.5px solid var(--border);
+    background: var(--glass-input); font-size: 19px; cursor: pointer;
+    display: grid; place-items: center; transition: border-color 0.15s, background 0.15s;
+  }
+  .emoji-pick-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -645,7 +670,7 @@
     </div>
     <div class="top-actions">
       <button class="icon-pill" id="btnProfile" onclick="openProfileModal()" title="Przełącz profil">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span id="activeProfileAvatar" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
         <span id="activeProfileLabel">Suma</span>
       </button>
       <button class="icon-pill" id="btnHideBal" onclick="toggleHideBalance()" title="Ukryj saldo">
@@ -1508,6 +1533,44 @@
     </form>
   </div>
 </div>
+
+<!-- MODAL: IKONA I ZDJĘCIE UŻYTKOWNIKA -->
+<div class="modal-bg" id="orgAvatarModal" onclick="bgClose(event,'orgAvatarModal')">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <div class="modal-title" id="orgAvatarModalTitle">Ikona i zdjęcie profilu</div>
+      <button class="close-x" onclick="closeModal('orgAvatarModal')">&times;</button>
+    </div>
+    <input type="hidden" id="orgAvatarUserId" />
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+      <div id="orgAvatarPreview"></div>
+      <div style="flex:1;min-width:0;">
+        <div id="orgAvatarUserName" style="font-size:15px;font-weight:800;"></div>
+        <div class="card-sub" style="margin-top:2px;">Zdjęcie zastępuje ikonę w całym Organizerze i Budżecie</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;">
+          <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+            Dodaj zdjęcie
+            <input type="file" accept="image/*" id="orgAvatarPhotoInput" style="display:none;" onchange="orgHandleAvatarPhoto(event)" />
+          </label>
+          <button type="button" class="btn btn-danger btn-sm" id="orgAvatarRemovePhotoBtn" style="display:none;" onclick="orgClearAvatarPhoto()">Usuń zdjęcie</button>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Lub wybierz ikonę (emoji)</label>
+      <div class="emoji-pick-grid" id="orgAvatarEmojiGrid"></div>
+    </div>
+    <div class="field">
+      <label>Własna ikona z klawiatury (opcjonalnie)</label>
+      <input type="text" class="input" id="orgAvatarCustomEmoji" maxlength="4" placeholder="Wpisz dowolne emoji" oninput="orgOnCustomAvatarEmoji(this.value)" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-soft" onclick="closeModal('orgAvatarModal')">Anuluj</button>
+      <button type="button" class="btn btn-primary" style="flex:1;" onclick="orgSaveUserAvatar()">Zapisz wygląd profilu</button>
+    </div>
+  </div>
+</div>
+
 
 <script>
 const STORAGE_KEY = 'pt_organizer_budget_v3';
@@ -2777,11 +2840,19 @@ function bgClose(e, id) {
 function openProfileModal() {
   document.getElementById('profileOptions').innerHTML = PROFILES.map(p => `
     <div class="list-row clickable" style="${state.activeProfile===p.id?'border-color:var(--accent);background:var(--accent-soft);':''}" onclick="selectProfile('${p.id}')">
-      <div class="list-info">
-        <div class="list-title">${esc(p.label)}</div>
-        <div class="card-sub">${esc(p.desc)}</div>
+      <div class="list-main">
+        ${p.id === 'all'
+          ? '<span class="user-av md"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>'
+          : orgUserAvatarHTML(p.id, 'md')}
+        <div class="list-info">
+          <div class="list-title">${esc(p.label)}</div>
+          <div class="card-sub">${esc(p.desc)}</div>
+        </div>
       </div>
-      ${state.activeProfile===p.id ? '<span class="badge b-paid">Aktywny</span>' : ''}
+      <div style="display:flex;align-items:center;gap:6px;" onclick="event.stopPropagation()">
+        ${p.id !== 'all' ? `<button class="btn btn-soft btn-sm" onclick="closeModal('modalProfile'); orgOpenAvatarModal('${p.id}')">Ikona</button>` : ''}
+        ${state.activeProfile===p.id ? '<span class="badge b-paid">Aktywny</span>' : ''}
+      </div>
     </div>`).join('');
   openModal('modalProfile');
 }
@@ -3421,6 +3492,7 @@ function orgDefaultState() {
     selectedDate: todayISO(0),
     calMonth: new Date().getMonth(),
     calYear: new Date().getFullYear(),
+    userAvatars: {},
     projects: [
       { id: 'p1', name: 'Praca LaTinek', emoji: '💼', owner: 'latinek', color: '#2563eb' },
       { id: 'p2', name: 'Projekty PeTer', emoji: '📦', owner: 'peter', color: '#047857' },
@@ -3499,8 +3571,126 @@ function handleFabClick() {
   else orgOpenTaskModal();
 }
 
+const ORG_AVATAR_EMOJIS = [
+  '😎','🐻','🤝','👨','🧔','👴','🦁','🦊','🐱','🐶','👑','💎',
+  '🔥','⭐','❤️','🚗','🏠','💼','✈️','🏋️','🌴','🎯','🧠','🕶️'
+];
+
+const DEFAULT_PROFILE_EMOJIS = {
+  latinek: '🐻',
+  peter: '😎',
+  both: '🤝',
+  tata: '👴'
+};
+
+let orgAvatarDraft = { id: '', emoji: '', photo: '' };
+
+function orgGetUserAvatar(id) {
+  const custom = (orgState && orgState.userAvatars && orgState.userAvatars[id]) || {};
+  return {
+    emoji: custom.emoji || DEFAULT_PROFILE_EMOJIS[id] || '👤',
+    photo: custom.photo || ''
+  };
+}
+
+function orgUserAvatarHTML(id, size = 'xs') {
+  const av = orgGetUserAvatar(id);
+  if (av.photo) {
+    return `<span class="user-av ${size}"><img src="${av.photo}" alt="" /></span>`;
+  }
+  return `<span class="user-av ${size}">${esc(av.emoji)}</span>`;
+}
+
 function orgGetUser(id) {
-  return ORG_USERS.find(u => u.id === id) || ORG_USERS[2];
+  const base = ORG_USERS.find(u => u.id === id) || ORG_USERS[2];
+  const av = orgGetUserAvatar(base.id);
+  return { ...base, emoji: av.emoji, photo: av.photo };
+}
+
+function orgOpenAvatarModal(profileId) {
+  const prof = getProfileObj(profileId);
+  const av = orgGetUserAvatar(profileId);
+  orgAvatarDraft = { id: profileId, emoji: av.emoji, photo: av.photo };
+  document.getElementById('orgAvatarUserId').value = profileId;
+  document.getElementById('orgAvatarUserName').textContent = prof.short;
+  document.getElementById('orgAvatarPhotoInput').value = '';
+  document.getElementById('orgAvatarCustomEmoji').value = av.emoji;
+  orgRenderAvatarModalPreview();
+  openModal('orgAvatarModal');
+}
+
+function orgRenderAvatarModalPreview() {
+  const prev = document.getElementById('orgAvatarPreview');
+  const rmBtn = document.getElementById('orgAvatarRemovePhotoBtn');
+  if (orgAvatarDraft.photo) {
+    prev.innerHTML = `<span class="user-av lg"><img src="${orgAvatarDraft.photo}" alt="" /></span>`;
+    rmBtn.style.display = 'inline-flex';
+  } else {
+    prev.innerHTML = `<span class="user-av lg">${esc(orgAvatarDraft.emoji || '👤')}</span>`;
+    rmBtn.style.display = 'none';
+  }
+  document.getElementById('orgAvatarEmojiGrid').innerHTML = ORG_AVATAR_EMOJIS.map(em => `
+    <button type="button" class="emoji-pick-btn ${!orgAvatarDraft.photo && orgAvatarDraft.emoji === em ? 'active' : ''}" onclick="orgPickAvatarEmoji('${em}')">${em}</button>
+  `).join('');
+}
+
+function orgPickAvatarEmoji(em) {
+  orgAvatarDraft.emoji = em;
+  orgAvatarDraft.photo = '';
+  document.getElementById('orgAvatarCustomEmoji').value = em;
+  orgRenderAvatarModalPreview();
+}
+
+function orgOnCustomAvatarEmoji(val) {
+  const clean = (val || '').trim();
+  if (!clean) return;
+  orgAvatarDraft.emoji = clean;
+  orgAvatarDraft.photo = '';
+  orgRenderAvatarModalPreview();
+}
+
+function orgHandleAvatarPhoto(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 160;
+      const side = Math.min(img.width, img.height);
+      const sx = (img.width - side) / 2;
+      const sy = (img.height - side) / 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+      orgAvatarDraft.photo = canvas.toDataURL('image/jpeg', 0.78);
+      orgRenderAvatarModalPreview();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function orgClearAvatarPhoto() {
+  orgAvatarDraft.photo = '';
+  document.getElementById('orgAvatarPhotoInput').value = '';
+  orgRenderAvatarModalPreview();
+}
+
+function orgSaveUserAvatar() {
+  const id = orgAvatarDraft.id;
+  if (!id) return;
+  if (!orgState.userAvatars || typeof orgState.userAvatars !== 'object') orgState.userAvatars = {};
+  orgState.userAvatars[id] = {
+    emoji: orgAvatarDraft.emoji || DEFAULT_PROFILE_EMOJIS[id] || '👤',
+    photo: orgAvatarDraft.photo || ''
+  };
+  orgPersist();
+  closeModal('orgAvatarModal');
+  renderAll();
+  showToast('Zapisano wygląd profilu');
 }
 
 function orgGetProject(id) {
@@ -3599,7 +3789,7 @@ function orgRenderTaskCard(t, compactKanban = false) {
       </div>
       ${photoHtml}
       <div class="org-task-meta">
-        <span class="badge" style="background:var(--accent-soft);color:var(--text);">${u.emoji} ${esc(u.name)}</span>
+        <span class="badge" style="background:var(--accent-soft);color:var(--text);">${orgUserAvatarHTML(u.id, 'xs')} ${esc(u.name)}</span>
         <span class="badge" style="background:var(--glass);border:1px solid var(--border);color:var(--text);">${esc(p.emoji)} ${esc(p.name)}</span>
         ${t.date ? `<span class="badge ${isOverdue ? 'org-badge-overdue' : ''}" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">📅 ${fmtDatePL(t.date)}${isOverdue ? ' · Po terminie' : ''}</span>` : ''}
         ${tagsHtml}
@@ -3808,7 +3998,7 @@ function orgRenderReports() {
     return `
       <div class="org-user-card ${isActive ? 'active' : ''}" onclick="selectProfile('${isActive ? 'all' : u.id}')">
         <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;">
-          <span>${u.emoji} ${esc(u.name)} ${isActive ? '· Aktywny' : ''}</span>
+          <span style="display:inline-flex;align-items:center;gap:7px;">${orgUserAvatarHTML(u.id, 'sm')} ${esc(u.name)} ${isActive ? '· Aktywny' : ''}</span>
           <span class="card-sub">Razem: ${ut.length}</span>
         </div>
         <div class="org-bar-row">
@@ -3837,7 +4027,7 @@ function orgRenderReports() {
     return `
       <div class="org-proj-row">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;font-weight:800;font-size:13.5px;">
-          <span>${esc(p.emoji)} ${esc(p.name)} ${owner.emoji}</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;">${esc(p.emoji)} ${esc(p.name)} ${orgUserAvatarHTML(owner.id, 'xs')}</span>
           <span class="card-sub num">${pd} / ${pt.length} (${pct}%)</span>
         </div>
         <div class="org-bar-track"><div class="org-bar-fill" style="width:${pct}%;background:${p.color};"></div></div>
@@ -3900,7 +4090,7 @@ function orgRenderProjects() {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
           <div>
             <div style="font-weight:800;font-size:14.5px;">${esc(p.emoji)} ${esc(p.name)}</div>
-            <div class="card-sub">${owner.emoji} ${esc(owner.name)} · ${pd} / ${pt.length} ukończono</div>
+            <div class="card-sub" style="display:flex;align-items:center;gap:5px;margin-top:2px;">${orgUserAvatarHTML(owner.id, 'xs')} <span>${esc(owner.name)} · ${pd} / ${pt.length} ukończono</span></div>
           </div>
           <button class="btn btn-soft btn-sm" onclick="orgOpenProjectModal('${p.id}')">Edytuj</button>
         </div>
@@ -3940,11 +4130,17 @@ function orgRenderAccount() {
     const countText = p.id === 'tata' ? 'tylko Budżet' : `${taskCount} zadań`;
     return `
       <div class="list-row clickable" style="${active ? 'border-color:var(--accent);background:var(--accent-soft);' : ''}" onclick="selectProfile('${p.id}')">
-        <div class="list-info">
-          <div class="list-title">${esc(p.label)}</div>
-          <div class="card-sub">${esc(p.desc)}</div>
+        <div class="list-main">
+          ${orgUserAvatarHTML(p.id, 'md')}
+          <div class="list-info">
+            <div class="list-title">${esc(p.label)}</div>
+            <div class="card-sub">${esc(p.desc)}</div>
+          </div>
         </div>
-        <span class="badge ${active ? 'b-paid' : 'b-transfer'}">${countText}</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;" onclick="event.stopPropagation()">
+          <span class="badge ${active ? 'b-paid' : 'b-transfer'}">${countText}</span>
+          <button class="btn btn-soft btn-sm" onclick="orgOpenAvatarModal('${p.id}')">Ikona / zdjęcie</button>
+        </div>
       </div>`;
   }).join('');
 
@@ -4010,7 +4206,7 @@ function orgFilterByTag(tag) {
 }
 
 function orgPopulateSelects() {
-  const userOpts = ORG_USERS.map(u => `<option value="${u.id}">${u.emoji} ${esc(u.name)}</option>`).join('');
+  const userOpts = ORG_USERS.map(u => { const gu = orgGetUser(u.id); return `<option value="${gu.id}">${gu.emoji} ${esc(gu.name)}</option>`; }).join('');
   document.getElementById('orgTaskUser').innerHTML = userOpts;
   document.getElementById('orgProjectOwner').innerHTML = userOpts;
   document.getElementById('orgTaskProject').innerHTML = orgState.projects.map(p =>
@@ -4281,6 +4477,12 @@ function renderAll() {
   const profObj = getProfileObj(state.activeProfile);
   const profShort = state.activeProfile === 'all' ? (isBud ? 'Suma' : 'Wszyscy') : profObj.short;
   document.getElementById('activeProfileLabel').textContent = profShort;
+  const topAvEl = document.getElementById('activeProfileAvatar');
+  if (topAvEl) {
+    topAvEl.innerHTML = state.activeProfile === 'all'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+      : orgUserAvatarHTML(state.activeProfile, 'sm');
+  }
   document.getElementById('topbarSub').textContent = `${isBud ? 'Budżet Domowy' : 'Zadania'} · ${profShort}`;
   document.getElementById('btnHideBal').style.display = isBud ? 'inline-flex' : 'none';
   document.getElementById('btnHideBal').classList.toggle('active', state.hideBalance);
@@ -4494,4 +4696,4 @@ function fbOpenAccountMenu() {
 
 </script>
 </body>
-  </html>
+</html>
