@@ -479,6 +479,16 @@
   .org-prio-high { border-left: 4px solid var(--danger); }
   .org-prio-medium { border-left: 4px solid var(--warn); }
   .org-prio-low { border-left: 4px solid var(--ok); }
+  .org-task-item.org-task-overdue {
+    background: var(--danger-soft);
+    border-color: rgba(220, 38, 38, 0.42);
+  }
+  .org-badge-overdue {
+    background: var(--danger-soft) !important;
+    color: var(--danger) !important;
+    border: 1px solid rgba(220, 38, 38, 0.32) !important;
+  }
+
   .org-task-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .org-task-title { font-weight: 800; font-size: 14.5px; line-height: 1.3; }
   .org-task-title.done { text-decoration: line-through; opacity: 0.58; }
@@ -3570,11 +3580,12 @@ function orgTataNoticeHTML() {
 function orgRenderTaskCard(t, compactKanban = false) {
   const u = orgGetUser(t.user);
   const p = orgGetProject(t.project);
+  const isOverdue = Boolean(t.date && t.status !== 'done' && t.date < todayISO(0));
   const tagsHtml = (t.tags || []).map(tag => `<span class="tag-pill">#${esc(tag)}</span>`).join('');
   const photoHtml = t.photo ? `<img class="org-task-thumb" src="${t.photo}" alt="Załącznik" onclick="orgOpenTaskModal('${t.id}')" />` : '';
 
   return `
-    <div class="org-task-item org-prio-${t.priority}">
+    <div class="org-task-item org-prio-${t.priority}${isOverdue ? ' org-task-overdue' : ''}">
       <div class="org-task-top">
         <div style="min-width:0;">
           <div class="org-task-title ${t.status === 'done' ? 'done' : ''}">${esc(t.title)}</div>
@@ -3588,7 +3599,7 @@ function orgRenderTaskCard(t, compactKanban = false) {
       <div class="org-task-meta">
         <span class="badge" style="background:var(--accent-soft);color:var(--text);">${u.emoji} ${esc(u.name)}</span>
         <span class="badge" style="background:var(--glass);border:1px solid var(--border);color:var(--text);">${esc(p.emoji)} ${esc(p.name)}</span>
-        ${t.date ? `<span class="badge" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">📅 ${fmtDatePL(t.date)}</span>` : ''}
+        ${t.date ? `<span class="badge ${isOverdue ? 'org-badge-overdue' : ''}" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">📅 ${fmtDatePL(t.date)}${isOverdue ? ' · Po terminie' : ''}</span>` : ''}
         ${tagsHtml}
       </div>
       <div class="org-task-actions">
@@ -3607,9 +3618,6 @@ function orgRenderHome() {
   const doneCount = list.filter(t => t.status === 'done').length;
   const urgent = list.filter(t => t.status !== 'done').sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).slice(0, 5);
 
-  const pendingPlans = state.plans.filter(p => isPlanVisible(p) && p.status === 'todo');
-  const pendingExpSum = pendingPlans.filter(p => p.type === 'expense').reduce((s, p) => s + p.amount, 0);
-
   return `
     ${orgTataNoticeHTML()}
     <section class="card">
@@ -3626,15 +3634,6 @@ function orgRenderHome() {
         <div class="org-kpi-box"><div class="org-kpi-label">W toku</div><div class="org-kpi-value text-warn">${progCount}</div></div>
         <div class="org-kpi-box"><div class="org-kpi-label">Gotowe</div><div class="org-kpi-value text-ok">${doneCount}</div></div>
       </div>
-    </section>
-
-    <section class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div>
-        <div class="card-sub">Szybki podgląd finansów (${esc(getProfileObj(state.activeProfile).short)})</div>
-        <div style="font-size:20px;font-weight:900;margin-top:2px;" class="num">${fmtMoney(getCurrentBalance(), true)}</div>
-        <div class="card-sub">W Planie do zapłaty: <strong class="num text-danger">${fmtMoney(pendingExpSum)}</strong> (${pendingPlans.filter(p=>p.type==='expense').length} poz.)</div>
-      </div>
-      <button class="btn btn-soft btn-sm" onclick="setAppModule('budget')">Przejdź do Budżetu &rarr;</button>
     </section>
 
     <section class="card">
