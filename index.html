@@ -473,8 +473,10 @@
     display: flex; flex-direction: column; gap: 9px;
     padding: 13px 14px; border-radius: var(--radius-sm);
     background: var(--glass-input); border: 1px solid var(--border);
-    transition: border-color 0.15s;
+    transition: border-color 0.15s, transform 0.12s;
+    cursor: pointer;
   }
+  .org-task-item:active { transform: scale(0.99); }
   .org-task-item:hover { border-color: var(--accent); }
   .org-prio-high { border-left: 4px solid var(--danger); }
   .org-prio-medium { border-left: 4px solid var(--warn); }
@@ -3520,7 +3522,7 @@ function orgGetFilteredTasks() {
       if (!inText.includes(q)) return false;
     }
     return true;
-  });
+  }).sort((a, b) => (a.date || '9999-99-99').localeCompare(b.date || '9999-99-99'));
 }
 
 function orgGetFilteredProjects() {
@@ -3582,16 +3584,16 @@ function orgRenderTaskCard(t, compactKanban = false) {
   const p = orgGetProject(t.project);
   const isOverdue = Boolean(t.date && t.status !== 'done' && t.date < todayISO(0));
   const tagsHtml = (t.tags || []).map(tag => `<span class="tag-pill">#${esc(tag)}</span>`).join('');
-  const photoHtml = t.photo ? `<img class="org-task-thumb" src="${t.photo}" alt="Załącznik" onclick="orgOpenTaskModal('${t.id}')" />` : '';
+  const photoHtml = t.photo ? `<img class="org-task-thumb" src="${t.photo}" alt="Załącznik" />` : '';
 
   return `
-    <div class="org-task-item org-prio-${t.priority}${isOverdue ? ' org-task-overdue' : ''}">
+    <div class="org-task-item org-prio-${t.priority}${isOverdue ? ' org-task-overdue' : ''}" onclick="orgOpenTaskModal('${t.id}')">
       <div class="org-task-top">
         <div style="min-width:0;">
           <div class="org-task-title ${t.status === 'done' ? 'done' : ''}">${esc(t.title)}</div>
           ${t.desc ? `<div class="card-sub" style="margin-top:3px;">${esc(t.desc)}</div>` : ''}
         </div>
-        <button class="badge org-status-${t.status}" style="border:none;cursor:pointer;flex-shrink:0;" onclick="orgCycleStatus('${t.id}')" title="Kliknij, aby zmienić status">
+        <button class="badge org-status-${t.status}" style="border:none;cursor:pointer;flex-shrink:0;" onclick="event.stopPropagation(); orgCycleStatus('${t.id}')" title="Kliknij, aby zmienić status">
           ${ORG_STATUS_LABELS[t.status]}
         </button>
       </div>
@@ -3602,7 +3604,7 @@ function orgRenderTaskCard(t, compactKanban = false) {
         ${t.date ? `<span class="badge ${isOverdue ? 'org-badge-overdue' : ''}" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">📅 ${fmtDatePL(t.date)}${isOverdue ? ' · Po terminie' : ''}</span>` : ''}
         ${tagsHtml}
       </div>
-      <div class="org-task-actions">
+      <div class="org-task-actions" onclick="event.stopPropagation()">
         ${compactKanban && t.status !== 'open' ? `<button class="btn btn-soft btn-sm" onclick="orgMoveTaskStatus('${t.id}', '${t.status === 'done' ? 'in_progress' : 'open'}')">&larr; Cofnij</button>` : ''}
         ${compactKanban && t.status !== 'done' ? `<button class="btn btn-primary btn-sm" onclick="orgMoveTaskStatus('${t.id}', '${t.status === 'open' ? 'in_progress' : 'done'}')">Dalej &rarr;</button>` : ''}
         <button class="btn btn-soft btn-sm" onclick="orgOpenTaskModal('${t.id}')">Edytuj</button>
