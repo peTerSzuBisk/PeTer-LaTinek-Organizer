@@ -1093,6 +1093,7 @@
         <input type="password" id="authPass" class="input" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter'){event.preventDefault();fbLogin(event);}" />
       </div>
       <button type="button" class="btn btn-primary" id="authSubmitBtn" style="width:100%;margin-top:4px;padding:12px;" onclick="fbLogin(event)">Zaloguj się</button>
+      <button type="button" class="btn btn-soft" id="authEmergencyBtn" style="width:100%;margin-top:8px;padding:10px;" onclick="enterAppEmergency()">Wejście awaryjne (pomiń logowanie i zrób kopię JSON)</button>
     </div>
   </div>
 </div>
@@ -8840,6 +8841,21 @@ function fbLogin(e) {
       fbShowLoginError(msg);
     });
 }
+
+function enterAppEmergency() {
+  const overlay = document.getElementById('authOverlay');
+  if (overlay) overlay.classList.add('hidden');
+  fbSetStatus('', 'Lokalnie');
+  try { renderAll(); } catch (e) {}
+  if (typeof showToast === 'function') {
+    showToast('Wejście awaryjne: zrób kopię zapasową JSON w Motyw / Konto');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const emBtn = document.getElementById('authEmergencyBtn');
+  if (emBtn) emBtn.onclick = function() { enterAppEmergency(); };
+});
 
 function fbOpenAccountMenu() {
   if (!fbUser) return;
