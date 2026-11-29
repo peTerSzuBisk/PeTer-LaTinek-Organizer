@@ -676,6 +676,61 @@
     background: var(--glass); border: 1px solid var(--border); color: var(--muted);
   }
 
+
+  /* === POPRAWKI CZYTELNOŚCI KATEGORII, PRZYCISKÓW PLANU I CYKLICZNOŚCI === */
+  .cat-mgr-row {
+    display: flex; flex-direction: column; gap: 9px;
+    padding: 12px; border-radius: var(--radius-sm);
+    background: var(--glass-input); border: 1px solid var(--border);
+  }
+  .cat-mgr-top {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+  }
+  .cat-mgr-title {
+    font-size: 14.5px; font-weight: 800; line-height: 1.3;
+    word-break: break-word; white-space: normal;
+  }
+  .cat-mgr-actions {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px;
+    padding-top: 7px; border-top: 1px solid var(--border);
+  }
+  .subcat-row {
+    flex-direction: column !important; align-items: stretch !important; gap: 7px !important;
+    padding: 9px 10px !important;
+  }
+  .subcat-top {
+    display: flex; align-items: center; gap: 9px; width: 100%;
+  }
+  .subcat-title {
+    font-size: 13.5px; font-weight: 700; line-height: 1.3;
+    word-break: break-word; white-space: normal;
+  }
+  .subcat-actions {
+    display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+    padding-top: 6px; border-top: 1px dashed var(--border);
+  }
+  .btn-plan-big {
+    padding: 11px 16px !important;
+    font-size: 13.5px !important;
+    border-radius: 14px !important;
+    box-shadow: 0 6px 16px var(--accent-soft);
+  }
+  .btn-quick-done {
+    background: var(--ok-soft);
+    color: var(--ok);
+    border: 1px solid rgba(22, 163, 74, 0.32);
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.12s, background 0.15s;
+  }
+  .btn-quick-done:active { transform: scale(0.96); }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -819,7 +874,7 @@
               <div class="card-title">Nadchodzące pozycje z Planu</div>
               <div class="card-sub">Tylko oczekujące - rozliczone znajdziesz w zakładce Plan</div>
             </div>
-            <button class="btn btn-soft btn-sm" onclick="openPlanModal()">+ Do planu</button>
+            <button class="btn btn-primary btn-plan-big" onclick="openPlanModal()">+ Dodaj do Planu</button>
           </div>
           <div class="item-list" id="upcomingPlanList"></div>
         </div>
@@ -833,7 +888,7 @@
             <div class="card-title">Symulator Budżetu</div>
             <div class="card-sub">Sprawdź ile pieniędzy zostanie po realizacji planu</div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="openPlanModal()">+ Dodaj do Planu</button>
+          <button class="btn btn-primary btn-plan-big" onclick="openPlanModal()">+ Dodaj do Planu</button>
         </div>
 
         <div class="seg-tabs" style="margin-bottom:6px;">
@@ -1308,8 +1363,27 @@
       <select id="planCat" class="input"></select>
     </div>
     <div class="row-2">
-      <div class="field"><label>Termin</label><input type="date" id="planDate" class="input" /></div>
+      <div class="field"><label>Termin (data startu)</label><input type="date" id="planDate" class="input" /></div>
       <div class="field"><label>Profil</label><select id="planProfile" class="input"></select></div>
+    </div>
+    <div id="planRecurSection">
+      <div class="row-2">
+        <div class="field">
+          <label>Cykliczność</label>
+          <select id="planRecur" class="input" onchange="onPlanRecurChange()">
+            <option value="none">Jednorazowo</option>
+            <option value="daily">Codziennie</option>
+            <option value="weekly">Co tydzień</option>
+            <option value="monthly">Co miesiąc</option>
+            <option value="quarterly">Co kwartał</option>
+            <option value="yearly">Co rok</option>
+          </select>
+        </div>
+        <div class="field" id="planRecurCountBox" style="display:none;">
+          <label>Ile powtórzeń wygenerować</label>
+          <input type="number" id="planRecurCount" class="input num" min="2" max="60" value="12" />
+        </div>
+      </div>
     </div>
     <div class="field">
       <label>Nazwa pozycji (opcjonalnie)</label>
@@ -2243,6 +2317,14 @@ function planDisplayTitle(p) {
   return (p.title && p.title.trim()) ? p.title.trim() : getCatFullName(p.catId);
 }
 
+const RECUR_LABELS = {
+  daily: 'Codziennie',
+  weekly: 'Co tydzień',
+  monthly: 'Co miesiąc',
+  quarterly: 'Co kwartał',
+  yearly: 'Co rok'
+};
+
 function planRowHTML(p) {
   const cat = getCat(p.catId);
   const st = getPlanStatusMeta(p.type, p.status);
@@ -2250,6 +2332,10 @@ function planRowHTML(p) {
   const sign = p.type === 'income' ? '+' : '-';
   const amtCls = p.type === 'income' ? 'text-ok' : '';
   const actorLabel = p.status === 'transfer' ? 'Przesunął' : (p.type === 'income' ? 'Otrzymał' : 'Opłacił');
+  const recurBadge = (p.recur && RECUR_LABELS[p.recur]) ? `<span class="tag-pill">↻ ${RECUR_LABELS[p.recur]}</span>` : '';
+  const quickActionBtn = p.status === 'todo'
+    ? `<button type="button" class="btn-quick-done" onclick="quickExecutePlanItem('${p.id}')" title="Jednym kliknięciem przerzuć do zrealizowanych ${p.type === 'income' ? 'dochodów' : 'wydatków'}">✓ Zrealizuj</button>`
+    : '';
   return `
     <div class="list-row clickable" onclick="openPlanModal('${p.id}')">
       <div class="list-main">
@@ -2260,17 +2346,61 @@ function planRowHTML(p) {
             <span>do ${fmtDatePL(p.dueDate)}</span>
             <span>· ${esc(profShort)}</span>
             <span class="badge ${st.cls}">${st.label}</span>
+            ${recurBadge}
           </div>
           ${p.paidBy ? `<div class="list-meta">${actorLabel}: ${esc(p.paidBy)} (${fmtDatePL(p.paidDate)})</div>` : ''}
         </div>
       </div>
       <div class="list-right" onclick="event.stopPropagation()">
         <strong class="num ${amtCls}" style="font-size:13.5px;">${sign}${fmtMoney(p.amount)}</strong>
-        <select class="status-sel" onchange="handlePlanStatusChange('${p.id}', this.value)">
-          ${getPlanStatusOptionsHTML(p)}
-        </select>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+          ${quickActionBtn}
+          <select class="status-sel" onchange="handlePlanStatusChange('${p.id}', this.value)">
+            ${getPlanStatusOptionsHTML(p)}
+          </select>
+        </div>
       </div>
     </div>`;
+}
+
+function quickExecutePlanItem(planId) {
+  const p = state.plans.find(x => x.id === planId);
+  if (!p) return;
+  const prefW = state.wallets.find(w => w.profile === p.profile) || state.wallets[0];
+  if (!prefW) {
+    handlePlanStatusChange(planId, 'paid');
+    return;
+  }
+  const execDate = todayISO(0);
+  const payer = p.profile === 'latinek' ? 'LaTinek' : (p.profile === 'mama' ? 'Mama' : (p.profile === 'tata' ? 'Tata' : (p.profile === 'both' ? 'LaTinek & PeTer' : 'PeTer')));
+  const baseTitle = planDisplayTitle(p);
+
+  revertLinkedPlanTx(p);
+  const newTx = {
+    id: uid('tx'),
+    type: p.type,
+    amount: p.amount,
+    date: execDate,
+    profile: p.profile,
+    walletId: prefW.id,
+    catId: p.catId,
+    title: baseTitle,
+    tags: ['z-planu'],
+    note: `${p.type === 'income' ? 'Otrzymał' : 'Opłacił'}: ${payer}`
+  };
+  state.transactions.unshift(newTx);
+  prefW.balance += p.type === 'income' ? p.amount : -p.amount;
+
+  p.status = 'paid';
+  p.linkedTxId = newTx.id;
+  p.paidBy = payer;
+  p.paidDate = execDate;
+
+  saveState();
+  renderAll();
+  showToast(p.type === 'income'
+    ? `Zaksięgowano dochód (${prefW.name})`
+    : `Przerzucono do wydatków (${prefW.name})`);
 }
 
 /* RENDER PULPITU */
@@ -2916,18 +3046,19 @@ function renderCategoriesManager() {
           const sHasLim = sc.limit > 0 && sc.type === 'expense';
           return `
             <div class="subcat-row">
-              <div class="list-main">
-                ${iconCircleHTML(sc, 'xs')}
+              <div class="subcat-top">
+                ${iconCircleHTML(sc, 'sm')}
                 <div class="list-info">
-                  <div class="list-title" style="font-size:13px;">${esc(sc.name)}</div>
+                  <div class="subcat-title">${esc(sc.name)}</div>
                   <div class="list-meta">
-                    ${sHasLim ? `<span>Limit: ${fmtMoney(sc.limit)} (wydano ${fmtMoney(sSpent)})</span>` : (sSpent > 0 ? `<span>W okresie: ${fmtMoney(sSpent)}</span>` : '<span>Podkategoria</span>')}
+                    <span>${esc(sc.section)}</span>
+                    ${sHasLim ? `<span>· Limit: ${fmtMoney(sc.limit)} (wydano ${fmtMoney(sSpent)})</span>` : (sSpent > 0 ? `<span>· W okresie: ${fmtMoney(sSpent)}</span>` : '')}
                   </div>
                 </div>
               </div>
-              <div style="display:flex;gap:4px;flex-shrink:0;">
-                <button class="btn btn-soft btn-sm" onclick="moveCategory('${sc.id}', -1)" ${sIdx===0?'disabled':''} title="Wyżej">&uarr;</button>
-                <button class="btn btn-soft btn-sm" onclick="moveCategory('${sc.id}', 1)" ${sIdx===subs.length-1?'disabled':''} title="Niżej">&darr;</button>
+              <div class="subcat-actions">
+                <button class="btn btn-soft btn-sm" onclick="moveCategory('${sc.id}', -1)" ${sIdx===0?'disabled':''} title="Przesuń wyżej">&uarr;</button>
+                <button class="btn btn-soft btn-sm" onclick="moveCategory('${sc.id}', 1)" ${sIdx===subs.length-1?'disabled':''} title="Przesuń niżej">&darr;</button>
                 <button class="btn btn-soft btn-sm" onclick="openCategoryModal('${sc.id}')">Edytuj</button>
               </div>
             </div>`;
@@ -2935,26 +3066,24 @@ function renderCategoriesManager() {
       </div>` : '';
 
     return `
-      <div class="list-row" style="flex-direction:column;align-items:stretch;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <div class="list-main">
-            ${iconCircleHTML(c)}
-            <div class="list-info">
-              <div class="list-title">${esc(c.name)} ${subs.length ? `<span class="tag-pill">${subs.length} podkat.</span>` : ''}</div>
-              <div class="list-meta">
-                <span>${esc(c.section)}</span>
-                ${hasLim ? `<span>· Limit: ${fmtMoney(c.limit)} (wydano ${fmtMoney(spent)})</span>` : (spent > 0 ? `<span>· W okresie: ${fmtMoney(spent)}</span>` : '<span>· Bez limitu</span>')}
-              </div>
+      <div class="cat-mgr-row">
+        <div class="cat-mgr-top">
+          ${iconCircleHTML(c)}
+          <div class="list-info">
+            <div class="cat-mgr-title">${esc(c.name)} ${subs.length ? `<span class="tag-pill">${subs.length} podkat.</span>` : ''}</div>
+            <div class="list-meta">
+              <span>${esc(c.section)}</span>
+              ${hasLim ? `<span>· Limit: ${fmtMoney(c.limit)} (wydano ${fmtMoney(spent)})</span>` : (spent > 0 ? `<span>· W okresie: ${fmtMoney(spent)}</span>` : '<span>· Bez limitu</span>')}
             </div>
           </div>
-          <div style="display:flex;gap:4px;flex-wrap:wrap;">
-            <button class="btn btn-soft btn-sm" onclick="openCategoryModal('', '${c.id}')" title="Dodaj podkategorię">+ Podkat.</button>
-            <button class="btn btn-soft btn-sm" onclick="moveCategory('${c.id}', -1)" ${idx===0?'disabled':''} title="Wyżej">&uarr;</button>
-            <button class="btn btn-soft btn-sm" onclick="moveCategory('${c.id}', 1)" ${idx===tops.length-1?'disabled':''} title="Niżej">&darr;</button>
-            <button class="btn btn-soft btn-sm" onclick="openCategoryModal('${c.id}')">Edytuj</button>
-          </div>
         </div>
-        ${hasLim ? `<div class="prog-track" style="height:6px;margin-top:6px;"><div class="prog-fill" style="width:${pct}%;background:${spent>c.limit?'var(--danger)':c.color};"></div></div>` : ''}
+        ${hasLim ? `<div class="prog-track" style="height:6px;"><div class="prog-fill" style="width:${pct}%;background:${spent>c.limit?'var(--danger)':c.color};"></div></div>` : ''}
+        <div class="cat-mgr-actions">
+          <button class="btn btn-soft btn-sm" onclick="openCategoryModal('', '${c.id}')" title="Dodaj podkategorię">+ Podkat.</button>
+          <button class="btn btn-soft btn-sm" onclick="moveCategory('${c.id}', -1)" ${idx===0?'disabled':''} title="Przesuń wyżej">&uarr;</button>
+          <button class="btn btn-soft btn-sm" onclick="moveCategory('${c.id}', 1)" ${idx===tops.length-1?'disabled':''} title="Przesuń niżej">&darr;</button>
+          <button class="btn btn-soft btn-sm" onclick="openCategoryModal('${c.id}')">Edytuj</button>
+        </div>
         ${subsHtml}
       </div>`;
   }).join('');
@@ -3302,9 +3431,45 @@ function askDeleteCurrentTx() {
 }
 
 /* MODAL PLANU (NOWY / EDYCJA) */
+function onPlanRecurChange() {
+  const rec = document.getElementById('planRecur').value;
+  const box = document.getElementById('planRecurCountBox');
+  const cntInp = document.getElementById('planRecurCount');
+  if (rec === 'none') {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+  const defaults = { daily: 14, weekly: 8, monthly: 12, quarterly: 4, yearly: 3 };
+  cntInp.value = defaults[rec] || 12;
+}
+
+function nextRecurDateISO(startIso, recur, stepIndex) {
+  const [y, m, d] = startIso.split('-').map(Number);
+  const base = new Date(y, m - 1, d);
+  if (stepIndex === 0) return startIso;
+  if (recur === 'daily') {
+    return toISO(new Date(base.getFullYear(), base.getMonth(), base.getDate() + stepIndex));
+  }
+  if (recur === 'weekly') {
+    return toISO(new Date(base.getFullYear(), base.getMonth(), base.getDate() + stepIndex * 7));
+  }
+  if (recur === 'monthly') {
+    return toISO(addMonthsSafe(base, stepIndex));
+  }
+  if (recur === 'quarterly') {
+    return toISO(addMonthsSafe(base, stepIndex * 3));
+  }
+  if (recur === 'yearly') {
+    return toISO(addMonthsSafe(base, stepIndex * 12));
+  }
+  return startIso;
+}
+
 function openPlanModal(editId = '') {
   document.getElementById('planProfile').innerHTML = PROFILES.filter(p => p.id !== 'all').map(p => `<option value="${p.id}">${esc(p.label)}</option>`).join('');
   document.getElementById('editPlanId').value = editId;
+  const recurSec = document.getElementById('planRecurSection');
 
   if (editId) {
     const p = state.plans.find(x => x.id === editId);
@@ -3312,6 +3477,7 @@ function openPlanModal(editId = '') {
     document.getElementById('planModalTitle').textContent = 'Edytuj pozycję w Planie';
     document.getElementById('btnDeletePlan').style.display = 'inline-flex';
     document.getElementById('btnSavePlan').textContent = 'Zapisz zmiany';
+    if (recurSec) recurSec.style.display = 'none';
     document.getElementById('planType').value = p.type;
     populatePlanCats();
     document.getElementById('planCat').value = p.catId;
@@ -3323,6 +3489,9 @@ function openPlanModal(editId = '') {
     document.getElementById('planModalTitle').textContent = 'Nowa pozycja w Planie';
     document.getElementById('btnDeletePlan').style.display = 'none';
     document.getElementById('btnSavePlan').textContent = 'Dodaj do Planu';
+    if (recurSec) recurSec.style.display = 'block';
+    document.getElementById('planRecur').value = 'none';
+    onPlanRecurChange();
     document.getElementById('planType').value = 'expense';
     populatePlanCats();
     document.getElementById('planProfile').value = state.activeProfile === 'all' ? 'both' : state.activeProfile;
@@ -3364,10 +3533,29 @@ function savePlanItem() {
     }
     showToast('Zapisano zmiany w Planie');
   } else {
-    state.plans.push({
-      id: uid('p'), type, title, amount: amt, dueDate, profile, catId, status: 'todo', linkedTxId: null, linkedTransferId: null
-    });
-    showToast('Dodano pozycję do Planu');
+    const recur = document.getElementById('planRecur').value || 'none';
+    const rawCount = parseInt(document.getElementById('planRecurCount').value, 10) || 1;
+    const count = recur === 'none' ? 1 : Math.max(2, Math.min(60, rawCount));
+    const seriesId = recur === 'none' ? null : uid('ser');
+
+    for (let i = 0; i < count; i++) {
+      const itemDate = nextRecurDateISO(dueDate, recur, i);
+      state.plans.push({
+        id: uid('p'),
+        type,
+        title,
+        amount: amt,
+        dueDate: itemDate,
+        profile,
+        catId,
+        status: 'todo',
+        recur: recur === 'none' ? null : recur,
+        seriesId,
+        linkedTxId: null,
+        linkedTransferId: null
+      });
+    }
+    showToast(count > 1 ? `Dodano serię ${count} pozycji do Planu` : 'Dodano pozycję do Planu');
   }
   saveState();
   closeModal('modalPlan');
@@ -5232,4 +5420,4 @@ function fbOpenAccountMenu() {
 
 </script>
 </body>
-  </html>
+                                                   </html>
