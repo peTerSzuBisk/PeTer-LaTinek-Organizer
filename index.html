@@ -864,6 +864,43 @@
     border-radius: 14px; border: 1px solid var(--border);
   }
 
+
+  /* === MODUŁ AUTO - ETAP 2: DZIENNIK TANKOWAŃ I FORMULARZ TANKOWANIA === */
+  .auto-tl-group {
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .auto-tl-month {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 800; color: var(--accent);
+    padding: 6px 4px 2px; margin-top: 4px;
+  }
+  .auto-fuel-card {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 11px;
+    padding: 12px 13px; border-radius: var(--radius-sm);
+    background: var(--glass-input); border: 1px solid var(--border);
+    cursor: pointer; transition: border-color 0.15s, transform 0.12s;
+  }
+  .auto-fuel-card:hover { border-color: var(--accent); }
+  .auto-fuel-card:active { transform: scale(0.99); }
+  .auto-fuel-ico {
+    width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+    background: var(--accent-soft); color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .auto-fuel-ico svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .auto-fuel-metrics {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+    margin-top: 5px; font-size: 12px; font-weight: 700;
+  }
+  .auto-cons-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 8px; font-size: 11.5px; font-weight: 800;
+    background: var(--ok-soft); color: var(--ok);
+  }
+  .auto-cons-pill.partial {
+    background: var(--warn-soft); color: var(--warn);
+  }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -2057,6 +2094,140 @@
         <button type="button" id="autoDeleteVehBtn" class="btn btn-danger" style="display:none;" onclick="autoAskDeleteCurrentVehicle()">Usuń</button>
         <button type="button" class="btn btn-soft" onclick="closeModal('autoVehicleModal')">Anuluj</button>
         <button type="submit" class="btn btn-primary" style="flex:1;">Zapisz pojazd</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: TANKOWANIE (MODUŁ AUTO - ETAP 2) -->
+<div class="modal-bg" id="autoFuelModal" onclick="bgClose(event,'autoFuelModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="autoFuelModalTitle">Nowe tankowanie</div>
+      <button class="close-x" onclick="closeModal('autoFuelModal')">&times;</button>
+    </div>
+    <form onsubmit="autoSaveFuelLog(event)">
+      <input type="hidden" id="autoFuelId" />
+      <div class="field">
+        <label>Pojazd</label>
+        <select class="input" id="autoFuelVehId" onchange="autoOnFuelVehChange()"></select>
+      </div>
+      <div class="field">
+        <label style="display:flex;align-items:center;justify-content:space-between;">
+          <span>Licznik (km / mi)</span>
+          <span id="autoFuelLastOdoHint" class="num" style="color:var(--accent);"></span>
+        </label>
+        <input type="number" step="1" min="0" class="input num" id="autoFuelOdometer" required placeholder="np. 111520" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label id="autoFuelLitersLabel">Paliwo (l)</label>
+          <input type="number" step="0.01" min="0.01" class="input num" id="autoFuelLiters" required placeholder="0.00" oninput="autoCalcFuelFields('liters')" />
+        </div>
+        <div class="field">
+          <label>Typ paliwa</label>
+          <select class="input" id="autoFuelGrade">
+            <option value="Pb98">Pb98</option>
+            <option value="Pb95">Pb95</option>
+            <option value="ON">ON (Diesel)</option>
+            <option value="ON+">ON+ (Premium)</option>
+            <option value="LPG">LPG</option>
+            <option value="kWh">Energia (kWh)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Cena / litr (PLN)</label>
+          <input type="number" step="0.001" min="0" class="input num" id="autoFuelPricePerL" placeholder="0.00" oninput="autoCalcFuelFields('price')" />
+        </div>
+        <div class="field">
+          <label>Koszt całkowity (PLN)</label>
+          <input type="number" step="0.01" min="0" class="input num" id="autoFuelTotalCost" required placeholder="0.00" oninput="autoCalcFuelFields('cost')" />
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Data</label>
+          <input type="date" class="input" id="autoFuelDate" required />
+        </div>
+        <div class="field">
+          <label>Czas</label>
+          <input type="time" class="input" id="autoFuelTime" />
+        </div>
+      </div>
+
+      <div class="list-row" style="margin-bottom:8px;">
+        <div>
+          <div class="list-title">Tankowanie do pełna</div>
+          <div class="card-sub">Pozwala dokładnie wyliczyć spalanie l/100km</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoFuelFullTank" checked><span class="slider"></span></label>
+      </div>
+      <div class="list-row" style="margin-bottom:8px;">
+        <div>
+          <div class="list-title">Znam poziom paliwa w baku</div>
+          <div class="card-sub">Opcjonalny wskaźnik % przed/po tankowaniu</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoFuelKnowLevel" onchange="autoToggleFuelLevelUI()"><span class="slider"></span></label>
+      </div>
+      <div class="row-2" id="autoFuelLevelRow" style="display:none;">
+        <div class="field">
+          <label>Poziom przed (%)</label>
+          <input type="number" min="0" max="100" class="input num" id="autoFuelLevelBefore" placeholder="np. 15" />
+        </div>
+        <div class="field">
+          <label>Poziom po (%)</label>
+          <input type="number" min="0" max="100" class="input num" id="autoFuelLevelAfter" placeholder="np. 100" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Stacja benzynowa (opcjonalnie)</label>
+        <input type="text" class="input" id="autoFuelStation" list="autoStationSuggestions" placeholder="np. Shell, Orlen, BP, Circle K" />
+        <datalist id="autoStationSuggestions">
+          <option value="Shell"></option>
+          <option value="Orlen"></option>
+          <option value="BP"></option>
+          <option value="Circle K"></option>
+          <option value="Moya"></option>
+          <option value="Lotos"></option>
+          <option value="Aral"></option>
+        </datalist>
+      </div>
+
+      <div class="field">
+        <label>Zdjęcie paragonu / dystrybutora (opcjonalnie)</label>
+        <div id="autoFuelPhotoPreviewWrap" style="margin-bottom:8px;display:none;">
+          <img id="autoFuelPhotoPreview" class="auto-photo-preview" alt="Zdjęcie tankowania" />
+          <button type="button" class="btn btn-sm btn-danger" style="margin-top:6px;" onclick="autoClearFuelPhoto()">Usuń zdjęcie</button>
+        </div>
+        <input type="file" accept="image/*" class="input" id="autoFuelPhotoInput" onchange="autoHandleFuelPhoto(event)" />
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label>Rabat / zniżka (PLN, opcjonalnie)</label>
+          <input type="number" step="0.01" min="0" class="input num" id="autoFuelDiscount" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Uwagi (opcjonalnie)</label>
+          <input type="text" class="input" id="autoFuelNote" placeholder="np. Trasa S5, KDR" />
+        </div>
+      </div>
+
+      <div class="list-row" style="margin-bottom:12px;">
+        <div>
+          <div class="list-title">Pominięto poprzednie tankowanie</div>
+          <div class="card-sub">Nie zaburzy średniego spalania, jeśli brakuje wpisu</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoFuelMissedPrev"><span class="slider"></span></label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="autoDeleteFuelBtn" class="btn btn-danger" style="display:none;" onclick="autoAskDeleteCurrentFuel()">Usuń</button>
+        <button type="button" class="btn btn-soft" onclick="closeModal('autoFuelModal')">Anuluj</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;">Zapisz tankowanie</button>
       </div>
     </form>
   </div>
@@ -5421,7 +5592,7 @@ function renderAll() {
   document.getElementById('navOrganizer').style.display = mod === 'organizer' ? 'grid' : 'none';
   document.getElementById('navBudget').style.display = isBud ? 'grid' : 'none';
   document.getElementById('navAuto').style.display = isAuto ? 'grid' : 'none';
-  document.getElementById('mainFab').title = isBud ? 'Dodaj wpis lub przesunięcie' : (isAuto ? 'Dodaj pojazd' : 'Dodaj zadanie');
+  document.getElementById('mainFab').title = isBud ? 'Dodaj wpis lub przesunięcie' : (isAuto ? (autoState.activeTab === 'garage' ? 'Dodaj pojazd' : 'Dodaj tankowanie') : 'Dodaj zadanie');
 
   document.querySelectorAll('#navOrganizer .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.orgtab === orgState.activeTab));
   document.querySelectorAll('#navAuto .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.autotab === autoState.activeTab));
@@ -5565,7 +5736,104 @@ function autoSelectVehicle(vehId) {
 }
 
 function autoHandleFabClick() {
-  autoOpenVehicleModal();
+  if (autoState.activeTab === 'garage') autoOpenVehicleModal();
+  else autoOpenFuelModal();
+}
+
+function autoGetVehicleFuelStats(vehId) {
+  const logs = (autoState.fuelLogs || [])
+    .filter(l => l.vehicleId === vehId)
+    .sort((a, b) => {
+      const dCmp = (a.date || '').localeCompare(b.date || '');
+      if (dCmp !== 0) return dCmp;
+      const tCmp = (a.time || '').localeCompare(b.time || '');
+      if (tCmp !== 0) return tCmp;
+      return Number(a.odometer || 0) - Number(b.odometer || 0);
+    });
+
+  const enriched = [];
+  let pendingLiters = 0;
+  let lastFullOdo = null;
+  let prevOdo = null;
+
+  for (let i = 0; i < logs.length; i++) {
+    const item = logs[i];
+    const odo = Number(item.odometer || 0);
+    const liters = Number(item.liters || 0);
+    const cost = Number(item.totalCost || 0);
+    const pricePerL = Number(item.pricePerL || 0) || (liters > 0 ? cost / liters : 0);
+
+    let deltaKm = null;
+    if (prevOdo !== null && odo > prevOdo && !item.missedPrev) {
+      deltaKm = odo - prevOdo;
+    }
+
+    let consumption = null;
+    if (item.missedPrev) {
+      pendingLiters = item.fullTank ? 0 : liters;
+      lastFullOdo = item.fullTank ? odo : null;
+    } else if (item.fullTank) {
+      if (lastFullOdo !== null && odo > lastFullOdo) {
+        const spanKm = odo - lastFullOdo;
+        const totalL = pendingLiters + liters;
+        if (spanKm > 0 && totalL > 0) {
+          consumption = (totalL / spanKm) * 100;
+        }
+      }
+      pendingLiters = 0;
+      lastFullOdo = odo;
+    } else {
+      pendingLiters += liters;
+    }
+
+    const costPerKm = (deltaKm && deltaKm > 0 && cost > 0) ? (cost / deltaKm) : null;
+    enriched.push({
+      ...item,
+      pricePerL,
+      deltaKm,
+      consumption,
+      costPerKm
+    });
+    prevOdo = odo;
+  }
+
+  const validCons = enriched.filter(x => x.consumption !== null && isFinite(x.consumption));
+  const avgCons = validCons.length
+    ? validCons.reduce((s, x) => s + x.consumption, 0) / validCons.length
+    : null;
+  const lastCons = validCons.length ? validCons[validCons.length - 1].consumption : null;
+  const lastLog = enriched.length ? enriched[enriched.length - 1] : null;
+
+  const now = new Date();
+  const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevMDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevYM = `${prevMDate.getFullYear()}-${String(prevMDate.getMonth() + 1).padStart(2, '0')}`;
+
+  const curMonthFuelCost = enriched.filter(x => (x.date || '').startsWith(curYM)).reduce((s, x) => s + Number(x.totalCost || 0), 0);
+  const prevMonthFuelCost = enriched.filter(x => (x.date || '').startsWith(prevYM)).reduce((s, x) => s + Number(x.totalCost || 0), 0);
+
+  return {
+    logsAsc: enriched,
+    logsDesc: [...enriched].reverse(),
+    avgCons,
+    lastCons,
+    lastLog,
+    curMonthFuelCost,
+    prevMonthFuelCost
+  };
+}
+
+function autoDaysAgoLabel(isoDate) {
+  if (!isoDate) return '';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((today - dt) / 86400000);
+  if (diff === 0) return 'dzisiaj';
+  if (diff === 1) return 'wczoraj';
+  if (diff > 1) return `${diff} dni temu`;
+  return `za ${Math.abs(diff)} dni`;
 }
 
 function autoVehicleSelectorBarHTML(v) {
@@ -5601,6 +5869,13 @@ function autoRenderHome(v) {
   }
   const fuelBadge = v.dualTank ? `${v.fuelType} + ${v.fuelType2}` : v.fuelType;
   const ownerLabel = getProfileObj(v.owner || 'both').short;
+  const st = autoGetVehicleFuelStats(v.id);
+  const avgStr = st.avgCons !== null ? st.avgCons.toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
+  const lastStr = st.lastCons !== null ? st.lastCons.toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
+  const lastPriceHtml = st.lastLog
+    ? `<div style="text-align:right;"><strong class="num">${st.lastLog.pricePerL.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} zł/${esc(v.fuelUnit || 'l')}</strong><div class="card-sub">${fmtDatePL(st.lastLog.date)} · ${autoDaysAgoLabel(st.lastLog.date)}</div></div>`
+    : `<strong class="num text-muted">Brak wpisów</strong>`;
+
   return `
     ${autoVehicleSelectorBarHTML(v)}
 
@@ -5608,17 +5883,17 @@ function autoRenderHome(v) {
       <div class="card-head">
         <div>
           <div class="card-title">Paliwo</div>
-          <div class="card-sub">Podsumowanie dla aktywnego pojazdu</div>
+          <div class="card-sub"><span class="tag-pill">${esc(fuelBadge.toUpperCase())}</span> · ${st.logsAsc.length} tankowań</div>
         </div>
-        <span class="tag-pill">${esc(fuelBadge.toUpperCase())}</span>
+        <button class="btn btn-primary btn-sm" onclick="autoOpenFuelModal()">+ Tankowanie</button>
       </div>
       <div class="kpi-row">
-        <div class="kpi-box"><small>Średnie spalanie (${esc(v.consUnit || 'l/100km')})</small><strong class="num">0,000</strong></div>
-        <div class="kpi-box"><small>Ostatnie spalanie (${esc(v.consUnit || 'l/100km')})</small><strong class="num">0,000</strong></div>
+        <div class="kpi-box"><small>Średnie spalanie (${esc(v.consUnit || 'l/100km')})</small><strong class="num">${avgStr}</strong></div>
+        <div class="kpi-box"><small>Ostatnie spalanie (${esc(v.consUnit || 'l/100km')})</small><strong class="num">${lastStr}</strong></div>
       </div>
-      <div class="kpi-box" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
+      <div class="kpi-box" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <small style="margin:0;">Ostatnia cena paliwa</small>
-        <strong class="num text-muted">Brak tankowań (Etap 2)</strong>
+        ${lastPriceHtml}
       </div>
     </div>
 
@@ -5626,13 +5901,13 @@ function autoRenderHome(v) {
       <div class="card-head">
         <div>
           <div class="card-title">Koszty</div>
-          <div class="card-sub">Paliwo i inne koszty eksploatacji</div>
+          <div class="card-sub">Bieżący i poprzedni miesiąc</div>
         </div>
-        <span class="badge b-transfer">Etap 3</span>
+        <button class="btn btn-soft btn-sm" onclick="autoSetTab('timeline')">Dziennik &rarr;</button>
       </div>
       <div class="kpi-row">
-        <div class="kpi-box"><small>W tym miesiącu · Paliwo</small><strong class="num">0,00 zł</strong></div>
-        <div class="kpi-box"><small>W tym miesiącu · Inne koszty</small><strong class="num">0,00 zł</strong></div>
+        <div class="kpi-box"><small>W tym miesiącu · Paliwo</small><strong class="num">${fmtMoney(st.curMonthFuelCost)}</strong></div>
+        <div class="kpi-box"><small>Poprzedni miesiąc · Paliwo</small><strong class="num">${fmtMoney(st.prevMonthFuelCost)}</strong></div>
       </div>
     </div>
 
@@ -5652,6 +5927,105 @@ function autoRenderHome(v) {
       </div>
       ${v.vin ? `<div class="auto-spec-item" style="margin-top:8px;"><small>Numer VIN</small><strong class="num" style="letter-spacing:0.04em;">${esc(v.vin)}</strong></div>` : ''}
     </div>`;
+}
+
+function autoRenderTimeline(v) {
+  if (!v) return autoRenderHome(null);
+  const st = autoGetVehicleFuelStats(v.id);
+  const monthNames = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
+  const dayNames = ['Niedziela','Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota'];
+
+  let listHtml = '';
+  if (!st.logsDesc.length) {
+    listHtml = `
+      <div class="card empty-state">
+        <div class="card-title" style="margin-bottom:6px;">Brak wpisów w dzienniku tankowań</div>
+        <div class="card-sub" style="margin-bottom:14px;">Dodaj pierwsze tankowanie dla pojazdu ${esc(v.name)}, aby obliczać spalanie i koszt na kilometr.</div>
+        <button class="btn btn-primary" onclick="autoOpenFuelModal()">+ Dodaj tankowanie</button>
+      </div>`;
+  } else {
+    const groups = {};
+    st.logsDesc.forEach(item => {
+      const ym = (item.date || '').slice(0, 7) || 'Inne';
+      if (!groups[ym]) groups[ym] = [];
+      groups[ym].push(item);
+    });
+
+    listHtml = Object.keys(groups).map(ym => {
+      let headerTitle = ym;
+      if (ym.includes('-')) {
+        const [yy, mm] = ym.split('-').map(Number);
+        headerTitle = `${monthNames[(mm || 1) - 1]} ${yy}`;
+      }
+      const items = groups[ym];
+      const monthSum = items.reduce((s, x) => s + Number(x.totalCost || 0), 0);
+      const rows = items.map(item => {
+        let dayLabel = fmtDatePL(item.date);
+        if (item.date && item.date.includes('-')) {
+          const [yy, mm, dd] = item.date.split('-').map(Number);
+          const dObj = new Date(yy, mm - 1, dd);
+          dayLabel = `${dayNames[dObj.getDay()]}, ${String(dd).padStart(2, '0')}.${String(mm).padStart(2, '0')}.${yy}`;
+        }
+        const litersFmt = Number(item.liters || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const priceFmt = Number(item.pricePerL || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const consHtml = item.consumption !== null
+          ? `<span class="auto-cons-pill num">l/100km: ${item.consumption.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`
+          : (!item.fullTank ? `<span class="auto-cons-pill partial">Tankowanie częściowe</span>` : '');
+        const cpkHtml = item.costPerKm !== null
+          ? `<span class="num" style="color:var(--muted);">${item.costPerKm.toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} zł/${esc(v.distUnit || 'km')}</span>`
+          : '';
+        return `
+          <div class="auto-fuel-card" onclick="autoOpenFuelModal('${item.id}')">
+            <div class="auto-fuel-ico">
+              <svg viewBox="0 0 24 24">${SVG_ICONS.fuel}</svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+                <div style="font-size:13.5px;font-weight:800;">${esc(dayLabel)}${item.time ? ' · ' + esc(item.time) : ''}</div>
+                <strong class="num" style="font-size:14.5px;flex-shrink:0;">${fmtMoney(item.totalCost)}</strong>
+              </div>
+              <div class="list-meta" style="margin-top:3px;">
+                <strong class="num" style="color:var(--text);">${litersFmt} ${esc(v.fuelUnit || 'l')}</strong>
+                <span>&rarr; ${priceFmt} zł/${esc(v.fuelUnit || 'l')}</span>
+                <span class="tag-pill">${esc(item.grade || v.fuelType)}</span>
+                ${item.station ? `<span>· ${esc(item.station)}</span>` : ''}
+              </div>
+              <div class="auto-fuel-metrics">
+                ${consHtml}
+                ${cpkHtml}
+              </div>
+              ${item.note ? `<div class="card-sub" style="margin-top:4px;">${esc(item.note)}</div>` : ''}
+            </div>
+            <div style="text-align:right;flex-shrink:0;padding-left:4px;">
+              <div class="num" style="font-size:12.5px;font-weight:800;">${autoFmtOdo(item.odometer, v.distUnit || 'km')}</div>
+              ${item.deltaKm ? `<div class="num text-ok" style="font-size:11.5px;font-weight:700;">+${item.deltaKm.toLocaleString('pl-PL')} ${esc(v.distUnit || 'km')}</div>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="auto-tl-group">
+          <div class="auto-tl-month">
+            <span>${esc(headerTitle)}</span>
+            <span class="num">${fmtMoney(monthSum)}</span>
+          </div>
+          ${rows}
+        </div>`;
+    }).join('');
+  }
+
+  return `
+    ${autoVehicleSelectorBarHTML(v)}
+    <div class="card" style="padding:13px 15px;">
+      <div class="card-head" style="margin-bottom:0;">
+        <div>
+          <div class="card-title">Dziennik tankowań i oś czasu</div>
+          <div class="card-sub">${st.logsDesc.length} zapisanych tankowań · kliknij wpis, aby edytować</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="autoOpenFuelModal()">+ Tankowanie</button>
+      </div>
+    </div>
+    ${listHtml}`;
 }
 
 function autoRenderPlaceholderStage(v, title, stageHint) {
@@ -5709,7 +6083,7 @@ function autoRender() {
   if (!root) return;
   const v = autoGetActiveVehicle();
   if (autoState.activeTab === 'home') root.innerHTML = autoRenderHome(v);
-  else if (autoState.activeTab === 'timeline') root.innerHTML = autoRenderPlaceholderStage(v, 'Oś czasu i dziennik tankowań', 'Ten widok wdrożymy w Etapie 2 (tankowania) oraz Etapie 3 (koszty i przypomnienia).');
+  else if (autoState.activeTab === 'timeline') root.innerHTML = autoRenderTimeline(v);
   else if (autoState.activeTab === 'stats') root.innerHTML = autoRenderPlaceholderStage(v, 'Statystyki, kalkulator i wykresy', 'Ten widok wdrożymy w Etapie 4 na czytelnym tle motywu.');
   else root.innerHTML = autoRenderGarage();
 }
@@ -5871,6 +6245,228 @@ function autoAskDeleteCurrentVehicle() {
     closeModal('autoVehicleModal');
     autoRender();
     showToast('Pojazd usunięty');
+  });
+}
+
+
+let autoTempFuelPhoto = '';
+
+function autoToggleFuelLevelUI() {
+  const show = document.getElementById('autoFuelKnowLevel').checked;
+  document.getElementById('autoFuelLevelRow').style.display = show ? 'grid' : 'none';
+}
+
+function autoOnFuelVehChange() {
+  const vid = document.getElementById('autoFuelVehId').value;
+  const v = autoState.vehicles.find(x => x.id === vid);
+  if (!v) return;
+  document.getElementById('autoFuelLastOdoHint').textContent = `Ostatnia wartość: ${autoFmtOdo(v.odometer, v.distUnit || 'km')}`;
+  document.getElementById('autoFuelLitersLabel').textContent = `Paliwo (${v.fuelUnit || 'l'})`;
+  if (v.fuelType === 'Diesel') document.getElementById('autoFuelGrade').value = 'ON';
+  else if (v.fuelType === 'LPG') document.getElementById('autoFuelGrade').value = 'LPG';
+  else if (v.fuelType === 'Elektryczny') document.getElementById('autoFuelGrade').value = 'kWh';
+  else document.getElementById('autoFuelGrade').value = 'Pb98';
+}
+
+function autoCalcFuelFields(changedField) {
+  const litEl = document.getElementById('autoFuelLiters');
+  const prcEl = document.getElementById('autoFuelPricePerL');
+  const cstEl = document.getElementById('autoFuelTotalCost');
+  const lit = parseFloat(String(litEl.value).replace(',', '.'));
+  const prc = parseFloat(String(prcEl.value).replace(',', '.'));
+  const cst = parseFloat(String(cstEl.value).replace(',', '.'));
+
+  if (changedField === 'liters') {
+    if (lit > 0 && prc > 0) cstEl.value = (lit * prc).toFixed(2);
+    else if (lit > 0 && cst > 0) prcEl.value = (cst / lit).toFixed(3);
+  } else if (changedField === 'price') {
+    if (lit > 0 && prc > 0) cstEl.value = (lit * prc).toFixed(2);
+  } else if (changedField === 'cost') {
+    if (lit > 0 && cst > 0) prcEl.value = (cst / lit).toFixed(3);
+  }
+}
+
+function autoOpenFuelModal(fuelId = '') {
+  const vActive = autoGetActiveVehicle();
+  if (!vActive) {
+    showToast('Najpierw dodaj pojazd w zakładce Pojazdy');
+    autoOpenVehicleModal();
+    return;
+  }
+  const vehSel = document.getElementById('autoFuelVehId');
+  vehSel.innerHTML = autoState.vehicles.map(v =>
+    `<option value="${v.id}">${esc(v.name)} (${autoFmtOdo(v.odometer, v.distUnit || 'km')})</option>`
+  ).join('');
+
+  const delBtn = document.getElementById('autoDeleteFuelBtn');
+  const prevWrap = document.getElementById('autoFuelPhotoPreviewWrap');
+  const prevImg = document.getElementById('autoFuelPhotoPreview');
+  document.getElementById('autoFuelPhotoInput').value = '';
+
+  if (fuelId) {
+    const log = (autoState.fuelLogs || []).find(x => x.id === fuelId);
+    if (!log) return;
+    document.getElementById('autoFuelModalTitle').textContent = 'Edytuj tankowanie';
+    document.getElementById('autoFuelId').value = log.id;
+    vehSel.value = log.vehicleId;
+    autoOnFuelVehChange();
+    document.getElementById('autoFuelOdometer').value = log.odometer;
+    document.getElementById('autoFuelLiters').value = log.liters;
+    document.getElementById('autoFuelGrade').value = log.grade || 'Pb98';
+    document.getElementById('autoFuelPricePerL').value = log.pricePerL || '';
+    document.getElementById('autoFuelTotalCost').value = log.totalCost;
+    document.getElementById('autoFuelDate').value = log.date || todayISO(0);
+    document.getElementById('autoFuelTime').value = log.time || '';
+    document.getElementById('autoFuelFullTank').checked = log.fullTank !== false;
+    document.getElementById('autoFuelKnowLevel').checked = !!log.knowLevel;
+    document.getElementById('autoFuelLevelBefore').value = log.levelBefore ?? '';
+    document.getElementById('autoFuelLevelAfter').value = log.levelAfter ?? '';
+    document.getElementById('autoFuelStation').value = log.station || '';
+    document.getElementById('autoFuelDiscount').value = log.discount || '';
+    document.getElementById('autoFuelNote').value = log.note || '';
+    document.getElementById('autoFuelMissedPrev').checked = !!log.missedPrev;
+    autoTempFuelPhoto = log.photo || '';
+    delBtn.style.display = 'inline-flex';
+  } else {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('autoFuelModalTitle').textContent = 'Nowe tankowanie';
+    document.getElementById('autoFuelId').value = '';
+    vehSel.value = vActive.id;
+    autoOnFuelVehChange();
+    document.getElementById('autoFuelOdometer').value = '';
+    document.getElementById('autoFuelLiters').value = '';
+    document.getElementById('autoFuelPricePerL').value = '';
+    document.getElementById('autoFuelTotalCost').value = '';
+    document.getElementById('autoFuelDate').value = todayISO(0);
+    document.getElementById('autoFuelTime').value = `${hh}:${mm}`;
+    document.getElementById('autoFuelFullTank').checked = true;
+    document.getElementById('autoFuelKnowLevel').checked = false;
+    document.getElementById('autoFuelLevelBefore').value = '';
+    document.getElementById('autoFuelLevelAfter').value = '';
+    document.getElementById('autoFuelStation').value = '';
+    document.getElementById('autoFuelDiscount').value = '';
+    document.getElementById('autoFuelNote').value = '';
+    document.getElementById('autoFuelMissedPrev').checked = false;
+    autoTempFuelPhoto = '';
+    delBtn.style.display = 'none';
+  }
+
+  autoToggleFuelLevelUI();
+  if (autoTempFuelPhoto) {
+    prevImg.src = autoTempFuelPhoto;
+    prevWrap.style.display = 'block';
+  } else {
+    prevWrap.style.display = 'none';
+  }
+  openModal('autoFuelModal');
+}
+
+function autoHandleFuelPhoto(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 840;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      autoTempFuelPhoto = canvas.toDataURL('image/jpeg', 0.74);
+      document.getElementById('autoFuelPhotoPreview').src = autoTempFuelPhoto;
+      document.getElementById('autoFuelPhotoPreviewWrap').style.display = 'block';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function autoClearFuelPhoto() {
+  autoTempFuelPhoto = '';
+  document.getElementById('autoFuelPhotoInput').value = '';
+  document.getElementById('autoFuelPhotoPreviewWrap').style.display = 'none';
+}
+
+function autoSyncVehicleOdometer(vehId) {
+  const v = autoState.vehicles.find(x => x.id === vehId);
+  if (!v) return;
+  const fuelMax = (autoState.fuelLogs || [])
+    .filter(l => l.vehicleId === vehId)
+    .reduce((m, l) => Math.max(m, Number(l.odometer || 0)), 0);
+  const costMax = (autoState.costLogs || [])
+    .filter(c => c.vehicleId === vehId)
+    .reduce((m, c) => Math.max(m, Number(c.odometer || 0)), 0);
+  const maxLogged = Math.max(fuelMax, costMax);
+  if (maxLogged > Number(v.odometer || 0)) {
+    v.odometer = maxLogged;
+  }
+}
+
+function autoSaveFuelLog(e) {
+  e.preventDefault();
+  const id = document.getElementById('autoFuelId').value;
+  const vehicleId = document.getElementById('autoFuelVehId').value;
+  const odometer = parseInt(document.getElementById('autoFuelOdometer').value, 10);
+  const liters = parseFloat(String(document.getElementById('autoFuelLiters').value).replace(',', '.'));
+  const totalCost = parseFloat(String(document.getElementById('autoFuelTotalCost').value).replace(',', '.'));
+  const rawPrice = parseFloat(String(document.getElementById('autoFuelPricePerL').value).replace(',', '.'));
+
+  if (!odometer || odometer <= 0) { showToast('Podaj poprawny stan licznika'); return; }
+  if (!liters || liters <= 0) { showToast('Podaj ilość paliwa w litrach'); return; }
+  if (isNaN(totalCost) || totalCost <= 0) { showToast('Podaj koszt tankowania'); return; }
+
+  const pricePerL = (rawPrice > 0) ? rawPrice : Number((totalCost / liters).toFixed(3));
+  const payload = {
+    id: id || uid('fuel'),
+    vehicleId,
+    odometer,
+    liters: Number(liters.toFixed(2)),
+    grade: document.getElementById('autoFuelGrade').value,
+    pricePerL: Number(pricePerL.toFixed(3)),
+    totalCost: Number(totalCost.toFixed(2)),
+    date: document.getElementById('autoFuelDate').value || todayISO(0),
+    time: (document.getElementById('autoFuelTime').value || '').trim(),
+    fullTank: document.getElementById('autoFuelFullTank').checked,
+    knowLevel: document.getElementById('autoFuelKnowLevel').checked,
+    levelBefore: document.getElementById('autoFuelLevelBefore').value !== '' ? Number(document.getElementById('autoFuelLevelBefore').value) : null,
+    levelAfter: document.getElementById('autoFuelLevelAfter').value !== '' ? Number(document.getElementById('autoFuelLevelAfter').value) : null,
+    station: document.getElementById('autoFuelStation').value.trim(),
+    discount: parseFloat(String(document.getElementById('autoFuelDiscount').value).replace(',', '.')) || 0,
+    note: document.getElementById('autoFuelNote').value.trim(),
+    missedPrev: document.getElementById('autoFuelMissedPrev').checked,
+    photo: autoTempFuelPhoto
+  };
+
+  if (!Array.isArray(autoState.fuelLogs)) autoState.fuelLogs = [];
+  if (id) {
+    const idx = autoState.fuelLogs.findIndex(x => x.id === id);
+    if (idx !== -1) autoState.fuelLogs[idx] = payload;
+    showToast('Zapisano zmiany w tankowaniu');
+  } else {
+    autoState.fuelLogs.push(payload);
+    showToast('Dodano tankowanie');
+  }
+  autoState.activeVehicleId = vehicleId;
+  autoSyncVehicleOdometer(vehicleId);
+  autoPersist();
+  closeModal('autoFuelModal');
+  autoRender();
+}
+
+function autoAskDeleteCurrentFuel() {
+  const id = document.getElementById('autoFuelId').value;
+  if (!id) return;
+  openConfirm('Usuń tankowanie', 'Czy na pewno usunąć ten wpis tankowania?', () => {
+    autoState.fuelLogs = (autoState.fuelLogs || []).filter(x => x.id !== id);
+    autoPersist();
+    closeModal('autoFuelModal');
+    autoRender();
+    showToast('Tankowanie usunięte');
   });
 }
 
