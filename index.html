@@ -731,6 +731,28 @@
   }
   .btn-quick-done:active { transform: scale(0.96); }
 
+
+  /* === KANBAN DRAG & DROP (MYSZ + DOTYK / TELEFON) === */
+  .org-task-item.org-dragging {
+    opacity: 0.55;
+    transform: scale(0.98);
+    border-color: var(--accent);
+  }
+  .org-kanban-col.org-drag-over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .org-drag-ghost {
+    position: fixed;
+    z-index: 150;
+    pointer-events: none;
+    opacity: 0.92;
+    transform: rotate(2deg) scale(1.03);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    max-width: 340px;
+  }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -4246,9 +4268,12 @@ function orgRenderTaskCard(t, compactKanban = false) {
   const isOverdue = Boolean(t.date && t.status !== 'done' && t.date < todayISO(0));
   const tagsHtml = (t.tags || []).map(tag => `<span class="tag-pill">#${esc(tag)}</span>`).join('');
   const photoHtml = t.photo ? `<img class="org-task-thumb" src="${t.photo}" alt="Załącznik" />` : '';
+  const kanbanAttrs = compactKanban
+    ? ` draggable="true" data-task-id="${t.id}" ondragstart="orgHandleDragStart(event, '${t.id}')" ondragend="orgHandleDragEnd(event)" ontouchstart="orgHandleTouchStart(event, '${t.id}')"`
+    : '';
 
   return `
-    <div class="org-task-item org-prio-${t.priority}${isOverdue ? ' org-task-overdue' : ''}" onclick="orgOpenTaskModal('${t.id}')">
+    <div class="org-task-item org-prio-${t.priority}${isOverdue ? ' org-task-overdue' : ''}"${kanbanAttrs} onclick="orgHandleCardClick('${t.id}')">
       <div class="org-task-top">
         <div style="min-width:0;">
           <div class="org-task-title ${t.status === 'done' ? 'done' : ''}">${esc(t.title)}</div>
@@ -4325,9 +4350,9 @@ function orgRenderTasks() {
     content = `<div class="org-kanban-grid">${cols.map(c => {
       const items = list.filter(t => t.status === c.key);
       return `
-        <div class="org-kanban-col">
+        <div class="org-kanban-col" data-kanban-status="${c.key}" ondragover="orgHandleDragOver(event, '${c.key}')" ondragleave="orgHandleDragLeave(event)" ondrop="orgHandleDrop(event, '${c.key}')">
           <div class="org-kanban-head"><span>${c.label}</span><span class="badge" style="background:var(--accent-soft);color:var(--accent);">${items.length}</span></div>
-          ${items.length ? items.map(t => orgRenderTaskCard(t, true)).join('') : '<div class="empty-state" style="padding:14px;">Pusto</div>'}
+          ${items.length ? items.map(t => orgRenderTaskCard(t, true)).join('') : '<div class="empty-state" style="padding:14px;">Przeciągnij zadanie tutaj</div>'}
         </div>`;
     }).join('')}</div>`;
   } else {
@@ -5418,6 +5443,162 @@ function fbOpenAccountMenu() {
   }
 })();
 
+let orgDragState = {
+  taskId: null,
+  holdTimer: null,
+  activeTouchDrag: false,
+  ghostEl: null,
+  hoverCol: null,
+  suppressNextClick: false
+};
+
+function orgHandleCardClick(taskId) {
+  if (orgDragState.suppressNextClick) {
+    orgDragState.suppressNextClick = false;
+    return;
+  }
+  orgOpenTaskModal(taskId);
+}
+
+function orgClearKanbanHighlights() {
+  document.querySelectorAll('.org-kanban-col.org-drag-over').forEach(el => el.classList.remove('org-drag-over'));
+  document.querySelectorAll('.org-task-item.org-dragging').forEach(el => el.classList.remove('org-dragging'));
+}
+
+function orgHandleDragStart(e, taskId) {
+  orgDragState.taskId = taskId;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', taskId); } catch (err) {}
+  }
+  if (e.currentTarget) {
+    setTimeout(() => {
+      if (e.currentTarget) e.currentTarget.classList.add('org-dragging');
+    }, 0);
+  }
+}
+
+function orgHandleDragOver(e, statusKey) {
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  const col = e.currentTarget;
+  if (col && !col.classList.contains('org-drag-over')) {
+    document.querySelectorAll('.org-kanban-col.org-drag-over').forEach(el => el.classList.remove('org-drag-over'));
+    col.classList.add('org-drag-over');
+  }
+}
+
+function orgHandleDragLeave(e) {
+  const col = e.currentTarget;
+  if (col && !col.contains(e.relatedTarget)) {
+    col.classList.remove('org-drag-over');
+  }
+}
+
+function orgHandleDrop(e, newStatus) {
+  e.preventDefault();
+  let draggedId = orgDragState.taskId;
+  if (!draggedId && e.dataTransfer) {
+    try { draggedId = e.dataTransfer.getData('text/plain'); } catch (err) {}
+  }
+  orgClearKanbanHighlights();
+  orgDragState.taskId = null;
+  if (!draggedId) return;
+  const task = orgState.tasks.find(t => t.id === draggedId);
+  if (!task || task.status === newStatus) return;
+  orgDragState.suppressNextClick = true;
+  orgMoveTaskStatus(draggedId, newStatus);
+  showToast(`Przeniesiono do: ${ORG_STATUS_LABELS[newStatus]}`);
+}
+
+function orgHandleDragEnd() {
+  orgClearKanbanHighlights();
+  orgDragState.taskId = null;
+}
+
+function orgHandleTouchStart(e, taskId) {
+  if (e.touches.length !== 1) return;
+  const touch = e.touches[0];
+  const card = e.currentTarget;
+  clearTimeout(orgDragState.holdTimer);
+
+  orgDragState.holdTimer = setTimeout(() => {
+    orgDragState.taskId = taskId;
+    orgDragState.activeTouchDrag = true;
+    orgDragState.suppressNextClick = true;
+    if (card) card.classList.add('org-dragging');
+
+    const ghost = document.createElement('div');
+    ghost.className = 'org-task-item org-drag-ghost';
+    ghost.style.left = (touch.clientX - 110) + 'px';
+    ghost.style.top = (touch.clientY - 32) + 'px';
+    const tObj = orgState.tasks.find(x => x.id === taskId);
+    ghost.innerHTML = `<div class="org-task-title">${esc(tObj ? tObj.title : 'Zadanie')}</div><div class="card-sub">Przeciągnij na kolumnę...</div>`;
+    document.body.appendChild(ghost);
+    orgDragState.ghostEl = ghost;
+    if (navigator.vibrate) { try { navigator.vibrate(25); } catch (err) {} }
+  }, 240);
+}
+
+document.addEventListener('touchmove', function(e) {
+  if (!orgDragState.activeTouchDrag && !orgDragState.holdTimer) return;
+  const touch = e.touches && e.touches[0];
+  if (!touch) return;
+
+  if (!orgDragState.activeTouchDrag) {
+    clearTimeout(orgDragState.holdTimer);
+    orgDragState.holdTimer = null;
+    return;
+  }
+
+  e.preventDefault();
+  if (orgDragState.ghostEl) {
+    orgDragState.ghostEl.style.left = (touch.clientX - 110) + 'px';
+    orgDragState.ghostEl.style.top = (touch.clientY - 32) + 'px';
+  }
+
+  const target = document.elementFromPoint(touch.clientX, touch.clientY);
+  const col = target ? target.closest('.org-kanban-col') : null;
+  document.querySelectorAll('.org-kanban-col.org-drag-over').forEach(el => {
+    if (el !== col) el.classList.remove('org-drag-over');
+  });
+  if (col) {
+    col.classList.add('org-drag-over');
+    orgDragState.hoverCol = col.dataset.kanbanStatus || null;
+  } else {
+    orgDragState.hoverCol = null;
+  }
+}, { passive: false });
+
+document.addEventListener('touchend', function() {
+  clearTimeout(orgDragState.holdTimer);
+  orgDragState.holdTimer = null;
+
+  if (!orgDragState.activeTouchDrag) return;
+  const draggedId = orgDragState.taskId;
+  const targetStatus = orgDragState.hoverCol;
+
+  if (orgDragState.ghostEl && orgDragState.ghostEl.parentNode) {
+    orgDragState.ghostEl.parentNode.removeChild(orgDragState.ghostEl);
+  }
+  orgDragState.ghostEl = null;
+  orgDragState.activeTouchDrag = false;
+  orgDragState.hoverCol = null;
+  orgDragState.taskId = null;
+  orgClearKanbanHighlights();
+
+  if (draggedId && targetStatus) {
+    const task = orgState.tasks.find(t => t.id === draggedId);
+    if (task && task.status !== targetStatus) {
+      orgMoveTaskStatus(draggedId, targetStatus);
+      showToast(`Przeniesiono do: ${ORG_STATUS_LABELS[targetStatus]}`);
+      setTimeout(() => { orgDragState.suppressNextClick = false; }, 220);
+      return;
+    }
+  }
+  setTimeout(() => { orgDragState.suppressNextClick = false; }, 120);
+});
+
 </script>
 </body>
-                                                   </html>
+</html>
