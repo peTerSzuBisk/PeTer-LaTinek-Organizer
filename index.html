@@ -957,6 +957,58 @@
   .auto-month-row strong.title { font-weight: 800; color: var(--text); }
   .auto-month-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
+
+  /* === MODUŁ AUTO - ETAP 4: STATYSTYKI, KALKULATOR PODRÓŻY I CZYTELNE WYKRESY === */
+  .auto-chart-stage {
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--glass-input);
+    border: 1px solid var(--border);
+    margin-top: 10px;
+  }
+  .auto-chart-svg {
+    width: 100%;
+    height: 225px;
+    display: block;
+    overflow: visible;
+  }
+  .auto-chart-axis-text {
+    fill: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .auto-chart-val-text {
+    fill: var(--text);
+    font-size: 11px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .auto-chart-grid-line {
+    stroke: var(--border);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+  .auto-chart-meta-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  @media (max-width: 520px) {
+    .auto-chart-meta-strip { grid-template-columns: 1fr; }
+  }
+  .auto-trip-result {
+    padding: 15px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    margin-top: 10px;
+    box-shadow: 0 10px 24px var(--accent-soft);
+  }
+  .auto-trip-result small { opacity: 0.9; font-weight: 700; display: block; font-size: 11.5px; }
+  .auto-trip-result strong { font-size: 28px; font-weight: 900; letter-spacing: -0.02em; display: block; margin: 4px 0; }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -5963,6 +6015,12 @@ function autoDefaultState() {
     periodFilter: 'all',
     customFrom: '',
     customTo: '',
+    statsSubTab: 'fuel',
+    autoChartType: 'consumption',
+    autoChartPeriod: 'all',
+    tripDist: 100,
+    tripPrice: '',
+    tripCons: '',
     fuelLogs: [],
     costLogs: [],
     costTemplates: [],
@@ -6745,12 +6803,531 @@ function autoRenderTimeline(v) {
   return `${autoVehicleSelectorBarHTML(v)}${filterBar}${listHtml}`;
 }
 
-function autoRenderPlaceholderStage(v, title, stageHint) {
+function autoFilterByChartPeriod(isoDate, cp) {
+  if (!cp || cp === 'all') return true;
+  if (!isoDate) return false;
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  if (cp === 'this_year') return isoDate.startsWith(String(y));
+  if (cp === 'prev_year') return isoDate.startsWith(String(y - 1));
+  if (cp === 'this_month') {
+    const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+    return isoDate.startsWith(ym);
+  }
+  return true;
+}
+
+function autoComputeDetailedStats(v) {
+  const st = autoGetVehicleFuelStats(v.id);
+  const cst = autoGetVehicleCostSummary(v.id);
+  const logsAsc = st.logsAsc || [];
+  const costs = cst.logs || [];
+
+  const now = new Date();
+  const curY = String(now.getFullYear());
+  const prevY = String(now.getFullYear() - 1);
+  const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevMDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevYM = `${prevMDate.getFullYear()}-${String(prevMDate.getMonth() + 1).padStart(2, '0')}`;
+
+  const fuelCount = logsAsc.length;
+  const fuelThisYear = logsAsc.filter(x => (x.date || '').startsWith(curY)).length;
+  const fuelPrevYear = logsAsc.filter(x => (x.date || '').startsWith(prevY)).length;
+  const fuelThisMonth = logsAsc.filter(x => (x.date || '').startsWith(curYM)).length;
+  const fuelPrevMonth = logsAsc.filter(x => (x.date || '').startsWith(prevYM)).length;
+
+  const totalLiters = logsAsc.reduce((s, x) => s + Number(x.liters || 0), 0);
+  const litersThisYear = logsAsc.filter(x => (x.date || '').startsWith(curY)).reduce((s, x) => s + Number(x.liters || 0), 0);
+  const litersPrevYear = logsAsc.filter(x => (x.date || '').startsWith(prevY)).reduce((s, x) => s + Number(x.liters || 0), 0);
+  const litersThisMonth = logsAsc.filter(x => (x.date || '').startsWith(curYM)).reduce((s, x) => s + Number(x.liters || 0), 0);
+  const litersPrevMonth = logsAsc.filter(x => (x.date || '').startsWith(prevYM)).reduce((s, x) => s + Number(x.liters || 0), 0);
+
+  const minLiters = fuelCount ? Math.min(...logsAsc.map(x => Number(x.liters || 0))) : 0;
+  const maxLiters = fuelCount ? Math.max(...logsAsc.map(x => Number(x.liters || 0))) : 0;
+
+  const validCons = logsAsc.filter(x => x.consumption !== null && isFinite(x.consumption)).map(x => x.consumption);
+  const bestCons = validCons.length ? Math.min(...validCons) : null;
+  const worstCons = validCons.length ? Math.max(...validCons) : null;
+
+  const fuelCostTotal = logsAsc.reduce((s, x) => s + Number(x.totalCost || 0), 0);
+  const fuelCostThisYear = logsAsc.filter(x => (x.date || '').startsWith(curY)).reduce((s, x) => s + Number(x.totalCost || 0), 0);
+  const fuelCostPrevYear = logsAsc.filter(x => (x.date || '').startsWith(prevY)).reduce((s, x) => s + Number(x.totalCost || 0), 0);
+  const otherCostTotal = cst.totalOtherNet;
+  const allCostsTotal = fuelCostTotal + otherCostTotal;
+  const allCostThisYear = fuelCostThisYear + costs.filter(x => (x.date || '').startsWith(curY)).reduce((s, x) => s + ((x.isIncome ? -1 : 1) * Number(x.amount || 0)), 0);
+  const allCostPrevYear = fuelCostPrevYear + costs.filter(x => (x.date || '').startsWith(prevY)).reduce((s, x) => s + ((x.isIncome ? -1 : 1) * Number(x.amount || 0)), 0);
+  const allCostThisMonth = st.curMonthFuelCost + cst.curMonthOtherCost;
+  const allCostPrevMonth = st.prevMonthFuelCost + cst.prevMonthOtherCost;
+
+  const allBills = [
+    ...logsAsc.map(x => Number(x.totalCost || 0)),
+    ...costs.map(x => Number(x.amount || 0))
+  ].filter(n => n > 0);
+  const minBill = allBills.length ? Math.min(...allBills) : 0;
+  const maxBill = allBills.length ? Math.max(...allBills) : 0;
+
+  const prices = logsAsc.map(x => Number(x.pricePerL || 0)).filter(p => p > 0);
+  const minPrice = prices.length ? Math.min(...prices) : 0;
+  const maxPrice = prices.length ? Math.max(...prices) : 0;
+  const avgPrice = prices.length ? (prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
+
+  const cpks = logsAsc.filter(x => x.costPerKm !== null && isFinite(x.costPerKm)).map(x => x.costPerKm);
+  const minCpk = cpks.length ? Math.min(...cpks) : null;
+  const maxCpk = cpks.length ? Math.max(...cpks) : null;
+  const avgFuelCpk = cpks.length ? (cpks.reduce((a, b) => a + b, 0) / cpks.length) : null;
+
+  const odos = [
+    Number(v.odometer || 0),
+    ...logsAsc.map(x => Number(x.odometer || 0)),
+    ...costs.map(x => Number(x.odometer || 0))
+  ].filter(n => n > 0);
+  const curOdo = odos.length ? Math.max(...odos) : Number(v.odometer || 0);
+  const minOdo = odos.length ? Math.min(...odos) : curOdo;
+  const totalDist = logsAsc.filter(x => x.deltaKm && x.deltaKm > 0).reduce((s, x) => s + x.deltaKm, 0) || Math.max(0, curOdo - minOdo);
+
+  const datesSorted = logsAsc.map(x => x.date).filter(Boolean).sort();
+  let daySpan = 1;
+  if (datesSorted.length >= 2) {
+    const d1 = new Date(datesSorted[0] + 'T00:00:00');
+    const d2 = new Date(datesSorted[datesSorted.length - 1] + 'T00:00:00');
+    daySpan = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+  }
+  const avgDailyCost = allCostsTotal / daySpan;
+  const avgMonthlyCost = allCostsTotal / Math.max(1, daySpan / 30.4375);
+  const avgDailyDist = totalDist / daySpan;
+  const avgMonthlyDist = totalDist / Math.max(1, daySpan / 30.4375);
+  const allInCpk = totalDist > 0 ? (allCostsTotal / totalDist) : null;
+
+  return {
+    st, cst,
+    fuelCount, fuelThisYear, fuelPrevYear, fuelThisMonth, fuelPrevMonth,
+    totalLiters, litersThisYear, litersPrevYear, litersThisMonth, litersPrevMonth,
+    minLiters, maxLiters,
+    bestCons, worstCons,
+    fuelCostTotal, fuelCostThisYear, fuelCostPrevYear, otherCostTotal,
+    allCostsTotal, allCostThisYear, allCostPrevYear, allCostThisMonth, allCostPrevMonth,
+    minBill, maxBill, minPrice, maxPrice, avgPrice,
+    minCpk, maxCpk, avgFuelCpk, allInCpk,
+    curOdo, totalDist, avgDailyCost, avgMonthlyCost, avgDailyDist, avgMonthlyDist
+  };
+}
+
+function autoBuildChartSeries(v, chartType, chartPeriod) {
+  const st = autoGetVehicleFuelStats(v.id);
+  const cst = autoGetVehicleCostSummary(v.id);
+  const logs = (st.logsAsc || []).filter(x => autoFilterByChartPeriod(x.date, chartPeriod));
+  const costs = (cst.logs || []).filter(x => autoFilterByChartPeriod(x.date, chartPeriod));
+  const mNames = ['Sty','Lut','Mar','Kwi','Maj','Cze','Lip','Sie','Wrz','Paź','Lis','Gru'];
+
+  if (chartType === 'consumption') {
+    const pts = logs.filter(x => x.consumption !== null && isFinite(x.consumption)).map(x => ({
+      label: fmtDatePL(x.date).slice(0, 5),
+      val: Number(x.consumption.toFixed(2)),
+      sub: `${fmtDatePL(x.date)} · ${x.liters} l`
+    }));
+    const avg = pts.length ? (pts.reduce((s, p) => s + p.val, 0) / pts.length) : null;
+    const last = pts.length ? pts[pts.length - 1].val : null;
+    const first = pts.length ? pts[0].val : null;
+    const changePct = (first && last && first > 0) ? (((last - first) / first) * 100) : null;
+    return { kind: 'line', unit: v.consUnit || 'l/100km', pts, avg, last, changePct, rows: [] };
+  }
+
+  if (chartType === 'fuel_price') {
+    const pts = logs.filter(x => Number(x.pricePerL || 0) > 0).map(x => ({
+      label: fmtDatePL(x.date).slice(0, 5),
+      val: Number(Number(x.pricePerL).toFixed(2)),
+      sub: `${fmtDatePL(x.date)} · ${x.grade || v.fuelType}`
+    }));
+    const avg = pts.length ? (pts.reduce((s, p) => s + p.val, 0) / pts.length) : null;
+    const last = pts.length ? pts[pts.length - 1].val : null;
+    const first = pts.length ? pts[0].val : null;
+    const changePct = (first && last && first > 0) ? (((last - first) / first) * 100) : null;
+    return { kind: 'line', unit: `zł/${v.fuelUnit || 'l'}`, pts, avg, last, changePct, rows: [] };
+  }
+
+  if (chartType === 'fuel_spend') {
+    const pts = logs.filter(x => Number(x.totalCost || 0) > 0).map(x => ({
+      label: fmtDatePL(x.date).slice(0, 5),
+      val: Number(Number(x.totalCost).toFixed(2)),
+      sub: `${fmtDatePL(x.date)} · ${x.liters} l`
+    }));
+    const avg = pts.length ? (pts.reduce((s, p) => s + p.val, 0) / pts.length) : null;
+    const last = pts.length ? pts[pts.length - 1].val : null;
+    return { kind: 'line', unit: 'zł', pts, avg, last, changePct: null, rows: [] };
+  }
+
+  if (chartType === 'odometer') {
+    const odoPts = [];
+    const combined = [
+      ...logs.map(x => ({ date: x.date, odo: Number(x.odometer || 0) })),
+      ...costs.filter(x => Number(x.odometer || 0) > 0).map(x => ({ date: x.date, odo: Number(x.odometer || 0) }))
+    ].filter(x => x.odo > 0).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.odo - b.odo);
+    combined.forEach(c => {
+      odoPts.push({ label: fmtDatePL(c.date).slice(0, 5), val: c.odo, sub: `${fmtDatePL(c.date)} · ${c.odo.toLocaleString('pl-PL')} km` });
+    });
+    const last = odoPts.length ? odoPts[odoPts.length - 1].val : Number(v.odometer || 0);
+    return { kind: 'line', unit: v.distUnit || 'km', pts: odoPts, avg: null, last, changePct: null, rows: [] };
+  }
+
+  if (chartType === 'cost_per_km') {
+    const pts = logs.filter(x => x.costPerKm !== null && isFinite(x.costPerKm)).map(x => ({
+      label: fmtDatePL(x.date).slice(0, 5),
+      val: Number(x.costPerKm.toFixed(3)),
+      sub: `${fmtDatePL(x.date)} · +${x.deltaKm} km`
+    }));
+    const avg = pts.length ? (pts.reduce((s, p) => s + p.val, 0) / pts.length) : null;
+    const last = pts.length ? pts[pts.length - 1].val : null;
+    return { kind: 'line', unit: `zł/${v.distUnit || 'km'}`, pts, avg, last, changePct: null, rows: [] };
+  }
+
+  // Wykresy miesięczne (każdy miesiąc osobno)
+  const monthly = autoBuildMonthlyBreakdown(logs, costs).reverse();
+  const rows = monthly.map(m => {
+    const [yy, mm] = m.ym.split('-');
+    const shortLbl = `${mm}/${String(yy).slice(2)}`;
+    let val = m.total;
+    let rightText = fmtMoney(m.total);
+    if (chartType === 'monthly_spend') {
+      val = m.fuel;
+      rightText = `${Number(m.liters || 0).toLocaleString('pl-PL', { maximumFractionDigits: 2 })} ${v.fuelUnit || 'l'} · ${fmtMoney(m.fuel)}`;
+    } else if (chartType === 'monthly_mileage') {
+      const mLogs = logs.filter(x => (x.date || '').startsWith(m.ym) && x.deltaKm > 0);
+      const kmSum = mLogs.reduce((s, x) => s + x.deltaKm, 0);
+      val = kmSum;
+      rightText = `${kmSum.toLocaleString('pl-PL', { maximumFractionDigits: 1 })} ${v.distUnit || 'km'}`;
+    } else if (chartType === 'other_monthly') {
+      val = m.other;
+      rightText = fmtMoney(m.other);
+    } else if (chartType === 'total_with_fuel') {
+      val = m.fuel + m.other;
+      rightText = `${fmtMoney(m.fuel + m.other)} (paliwo ${fmtMoney(m.fuel)})`;
+    }
+    return {
+      label: shortLbl,
+      fullTitle: m.title,
+      val: Number(Number(val || 0).toFixed(2)),
+      rightText
+    };
+  });
+
+  const avg = rows.length ? (rows.reduce((s, r) => s + r.val, 0) / rows.length) : null;
+  const last = rows.length ? rows[rows.length - 1].val : null;
+  const first = rows.length ? rows[0].val : null;
+  const changePct = (first && last && first > 0) ? (((last - first) / first) * 100) : null;
+
+  return {
+    kind: 'bar',
+    unit: chartType === 'monthly_mileage' ? (v.distUnit || 'km') : 'zł',
+    pts: rows.map(r => ({ label: r.label, val: r.val, sub: r.fullTitle })),
+    avg,
+    last,
+    changePct,
+    rows
+  };
+}
+
+function autoRenderChartSvg(series, chartType) {
+  const pts = series.pts || [];
+  if (!pts.length) {
+    return `<div class="empty-state" style="padding:28px 12px;">Brak wystarczających danych dla wybranego wykresu i okresu.</div>`;
+  }
+
+  const w = 540, h = 210;
+  const padL = 48, padR = 16, padT = 22, padB = 28;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const vals = pts.map(p => Number(p.val || 0));
+  let minV = Math.min(...vals);
+  let maxV = Math.max(...vals);
+  if (series.kind === 'bar') minV = Math.min(0, minV);
+  if (maxV === minV) { maxV = minV + 10; }
+  const span = maxV - minV;
+
+  const getY = val => padT + plotH - ((val - minV) / span) * plotH;
+  const getX = idx => pts.length === 1 ? padL + plotW / 2 : padL + (idx / (pts.length - 1)) * plotW;
+
+  let gridSvg = '';
+  const ticks = 4;
+  for (let t = 0; t <= ticks; t++) {
+    const ratio = t / ticks;
+    const yVal = minV + ratio * span;
+    const yPos = padT + plotH - ratio * plotH;
+    const lbl = chartType === 'odometer'
+      ? Math.round(yVal).toLocaleString('pl-PL')
+      : yVal.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
+    gridSvg += `<line class="auto-chart-grid-line" x1="${padL}" y1="${yPos.toFixed(1)}" x2="${w - padR}" y2="${yPos.toFixed(1)}" />`;
+    gridSvg += `<text class="auto-chart-axis-text" x="${padL - 7}" y="${(yPos + 4).toFixed(1)}" text-anchor="end">${esc(lbl)}</text>`;
+  }
+
+  let bodySvg = '';
+  if (series.kind === 'bar') {
+    const colW = Math.max(18, Math.min(48, (plotW / pts.length) * 0.52));
+    const baseY = getY(Math.max(0, minV));
+    pts.forEach((p, idx) => {
+      const cx = pts.length === 1 ? padL + plotW / 2 : padL + ((idx + 0.5) / pts.length) * plotW;
+      const yTop = getY(p.val);
+      const top = Math.min(yTop, baseY);
+      const barH = Math.max(4, Math.abs(baseY - yTop));
+      bodySvg += `<rect x="${(cx - colW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${colW.toFixed(1)}" height="${barH.toFixed(1)}" rx="6" fill="var(--accent)" />`;
+      const valLbl = chartType === 'monthly_mileage' ? Math.round(p.val).toLocaleString('pl-PL') : p.val.toFixed(2);
+      bodySvg += `<text class="auto-chart-val-text" x="${cx.toFixed(1)}" y="${(top - 5).toFixed(1)}" text-anchor="middle">${esc(valLbl)}</text>`;
+      bodySvg += `<text class="auto-chart-axis-text" x="${cx.toFixed(1)}" y="${h - 7}" text-anchor="middle">${esc(p.label)}</text>`;
+    });
+  } else {
+    const coords = pts.map((p, idx) => ({ x: getX(idx), y: getY(p.val), p }));
+    const polyPts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+    const areaPts = `${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ` + polyPts + ` ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`;
+
+    bodySvg += `<polygon points="${areaPts}" fill="var(--accent-soft)" />`;
+    bodySvg += `<polyline fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}" />`;
+
+    if (series.avg !== null && isFinite(series.avg)) {
+      const avgY = getY(series.avg);
+      bodySvg += `<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${w - padR}" y2="${avgY.toFixed(1)}" stroke="var(--info)" stroke-width="1.5" stroke-dasharray="5 4" />`;
+    }
+
+    const stepX = Math.max(1, Math.ceil(coords.length / 6));
+    coords.forEach((c, idx) => {
+      bodySvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.8" fill="var(--accent)" stroke="var(--glass-strong)" stroke-width="1.5" />`;
+      if (idx % stepX === 0 || idx === coords.length - 1) {
+        bodySvg += `<text class="auto-chart-axis-text" x="${c.x.toFixed(1)}" y="${h - 7}" text-anchor="middle">${esc(c.p.label)}</text>`;
+      }
+    });
+  }
+
+  return `
+    <div class="auto-chart-stage">
+      <svg class="auto-chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        ${gridSvg}
+        ${bodySvg}
+      </svg>
+    </div>`;
+}
+
+function autoSetStatsSubTab(tab) {
+  autoState.statsSubTab = tab;
+  autoPersist();
+  autoRender();
+}
+
+function autoSetChartType(ct) {
+  autoState.autoChartType = ct;
+  autoPersist();
+  autoRender();
+}
+
+function autoSetChartPeriod(cp) {
+  autoState.autoChartPeriod = cp;
+  autoPersist();
+  autoRender();
+}
+
+function autoOnTripInput() {
+  const dEl = document.getElementById('autoTripDist');
+  const pEl = document.getElementById('autoTripPrice');
+  const cEl = document.getElementById('autoTripCons');
+  if (dEl) autoState.tripDist = dEl.value;
+  if (pEl) autoState.tripPrice = pEl.value;
+  if (cEl) autoState.tripCons = cEl.value;
+  autoPersist();
+
+  const dist = parseFloat(String(autoState.tripDist || 0).replace(',', '.')) || 0;
+  const price = parseFloat(String(autoState.tripPrice || 0).replace(',', '.')) || 0;
+  const cons = parseFloat(String(autoState.tripCons || 0).replace(',', '.')) || 0;
+
+  const neededLiters = (dist > 0 && cons > 0) ? (dist * cons) / 100 : 0;
+  const tripCost = neededLiters * price;
+
+  const costOut = document.getElementById('autoTripResultCost');
+  const litOut = document.getElementById('autoTripResultLiters');
+  if (costOut) costOut.textContent = fmtMoney(tripCost);
+  if (litOut) litOut.textContent = `${neededLiters.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} l`;
+}
+
+function autoRenderStats(v) {
+  if (!v) return autoRenderHome(null);
+  const d = autoComputeDetailedStats(v);
+  const sub = autoState.statsSubTab || 'fuel';
+  const ct = autoState.autoChartType || 'consumption';
+  const cp = autoState.autoChartPeriod || 'all';
+
+  const defPrice = d.st.lastLog && d.st.lastLog.pricePerL ? Number(d.st.lastLog.pricePerL).toFixed(2) : '7.70';
+  const defCons = d.st.lastCons ? Number(d.st.lastCons).toFixed(2) : (d.st.avgCons ? Number(d.st.avgCons).toFixed(2) : '9.50');
+  const tripDistVal = autoState.tripDist !== '' ? autoState.tripDist : 100;
+  const tripPriceVal = autoState.tripPrice !== '' ? autoState.tripPrice : defPrice;
+  const tripConsVal = autoState.tripCons !== '' ? autoState.tripCons : defCons;
+
+  const initDist = parseFloat(String(tripDistVal).replace(',', '.')) || 0;
+  const initPrice = parseFloat(String(tripPriceVal).replace(',', '.')) || 0;
+  const initCons = parseFloat(String(tripConsVal).replace(',', '.')) || 0;
+  const initLiters = (initDist > 0 && initCons > 0) ? (initDist * initCons) / 100 : 0;
+  const initCost = initLiters * initPrice;
+
+  let statsBodyHtml = '';
+  if (sub === 'fuel') {
+    const avgConsStr = d.st.avgCons !== null ? d.st.avgCons.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' l/100km' : '—';
+    const bestConsStr = d.bestCons !== null ? d.bestCons.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' l/100km' : '—';
+    const worstConsStr = d.worstCons !== null ? d.worstCons.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' l/100km' : '—';
+    statsBodyHtml = `
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>Tankowania (łącznie)</small><strong class="num">${d.fuelCount}</strong></div>
+        <div class="kpi-box"><small>Paliwo (łącznie)</small><strong class="num">${d.totalLiters.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${esc(v.fuelUnit || 'l')}</strong></div>
+      </div>
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>W tym roku / W tym miesiącu</small><strong class="num">${d.fuelThisYear} / ${d.fuelThisMonth} tank.</strong></div>
+        <div class="kpi-box"><small>Paliwo: rok / miesiąc</small><strong class="num">${d.litersThisYear.toFixed(1)} / ${d.litersThisMonth.toFixed(1)} l</strong></div>
+      </div>
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>Najmniejsze tankowanie</small><strong class="num">${d.minLiters.toFixed(2)} l</strong></div>
+        <div class="kpi-box"><small>Największe tankowanie</small><strong class="num">${d.maxLiters.toFixed(2)} l</strong></div>
+      </div>
+      <div class="kpi-box" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+        <small style="margin:0;">Średnie spalanie paliwa</small>
+        <strong class="num" style="font-size:18px;">${avgConsStr}</strong>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-box"><small>Najlepsze spalanie</small><strong class="num text-ok">${bestConsStr}</strong></div>
+        <div class="kpi-box"><small>Najgorsze spalanie</small><strong class="num text-danger">${worstConsStr}</strong></div>
+      </div>`;
+  } else if (sub === 'costs') {
+    const avgCpkStr = d.allInCpk !== null ? d.allInCpk.toFixed(3) + ' zł/km' : '—';
+    const fuelCpkStr = d.avgFuelCpk !== null ? d.avgFuelCpk.toFixed(3) + ' zł/km' : '—';
+    statsBodyHtml = `
+      <div class="kpi-box" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+        <small style="margin:0;">Koszty łącznie (paliwo + inne)</small>
+        <strong class="num" style="font-size:18px;">${fmtMoney(d.allCostsTotal)}</strong>
+      </div>
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>W tym roku / Poprzedni rok</small><strong class="num">${fmtMoney(d.allCostThisYear)} / ${fmtMoney(d.allCostPrevYear)}</strong></div>
+        <div class="kpi-box"><small>W tym miesiącu / Poprzedni</small><strong class="num">${fmtMoney(d.allCostThisMonth)} / ${fmtMoney(d.allCostPrevMonth)}</strong></div>
+      </div>
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>Najmniejszy / Największy rachunek</small><strong class="num">${fmtMoney(d.minBill)} / ${fmtMoney(d.maxBill)}</strong></div>
+        <div class="kpi-box"><small>Cena paliwa: min / max</small><strong class="num">${d.minPrice.toFixed(2)} / ${d.maxPrice.toFixed(2)} zł/l</strong></div>
+      </div>
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>Średni koszt za km (łącznie)</small><strong class="num">${avgCpkStr}</strong></div>
+        <div class="kpi-box"><small>Średni koszt za km (paliwo)</small><strong class="num">${fuelCpkStr}</strong></div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-box"><small>Średni koszt dzienny</small><strong class="num">${fmtMoney(d.avgDailyCost)}</strong></div>
+        <div class="kpi-box"><small>Średni koszt miesięczny</small><strong class="num">${fmtMoney(d.avgMonthlyCost)}</strong></div>
+      </div>`;
+  } else {
+    statsBodyHtml = `
+      <div class="kpi-box" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+        <small style="margin:0;">Stan licznika</small>
+        <strong class="num" style="font-size:18px;">${autoFmtOdo(d.curOdo, v.distUnit || 'km')}</strong>
+      </div>
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>Łączny zarejestrowany dystans</small><strong class="num">${d.totalDist.toLocaleString('pl-PL', { maximumFractionDigits: 1 })} ${esc(v.distUnit || 'km')}</strong></div>
+        <div class="kpi-box"><small>Przebieg w tym roku</small><strong class="num">${d.totalDist.toLocaleString('pl-PL', { maximumFractionDigits: 1 })} ${esc(v.distUnit || 'km')}</strong></div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-box"><small>Średni dzienny przebieg</small><strong class="num">${d.avgDailyDist.toFixed(1)} ${esc(v.distUnit || 'km')}</strong></div>
+        <div class="kpi-box"><small>Średni miesięczny przebieg</small><strong class="num">${d.avgMonthlyDist.toFixed(1)} ${esc(v.distUnit || 'km')}</strong></div>
+      </div>`;
+  }
+
+  const series = autoBuildChartSeries(v, ct, cp);
+  const chartSvgHtml = autoRenderChartSvg(series, ct);
+
+  const monthlyTableHtml = (series.kind === 'bar' && series.rows && series.rows.length) ? `
+    <div class="auto-month-breakdown">
+      <div class="card-sub" style="font-weight:800;">ROZBICIE NA POSZCZEGÓLNE MIESIĄCE</div>
+      ${series.rows.map(r => `
+        <div class="auto-month-row">
+          <strong class="title">${esc(r.fullTitle)}</strong>
+          <strong class="num">${esc(r.rightText)}</strong>
+        </div>
+      `).join('')}
+    </div>` : '';
+
+  const chartTypes = [
+    { id: 'consumption', lbl: 'Zużycie paliwa' },
+    { id: 'monthly_spend', lbl: 'Miesięczne wydatki' },
+    { id: 'fuel_price', lbl: 'Ceny paliwa' },
+    { id: 'fuel_spend', lbl: 'Wydatki na paliwo' },
+    { id: 'odometer', lbl: 'Wykres przebiegu' },
+    { id: 'cost_per_km', lbl: 'Koszt za kilometr' },
+    { id: 'monthly_mileage', lbl: 'Miesięczny przebieg' },
+    { id: 'other_monthly', lbl: 'Inne koszty miesięcznie' },
+    { id: 'total_with_fuel', lbl: 'Koszty z paliwem' }
+  ];
+
   return `
     ${autoVehicleSelectorBarHTML(v)}
-    <div class="card empty-state">
-      <div class="card-title" style="margin-bottom:6px;">${esc(title)}</div>
-      <div class="card-sub">${esc(stageHint)}</div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Statystyki pojazdu</div>
+          <div class="card-sub">Podsumowanie tankowań, kosztów i przebiegu</div>
+        </div>
+      </div>
+      <div class="seg-tabs">
+        <button class="seg-btn ${sub==='fuel'?'active':''}" onclick="autoSetStatsSubTab('fuel')">Tankowania</button>
+        <button class="seg-btn ${sub==='costs'?'active':''}" onclick="autoSetStatsSubTab('costs')">Koszty</button>
+        <button class="seg-btn ${sub==='distance'?'active':''}" onclick="autoSetStatsSubTab('distance')">Odległość</button>
+      </div>
+      ${statsBodyHtml}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Wykresy i trendy</div>
+          <div class="card-sub">Czytelne tło dopasowane do aktywnego motywu</div>
+        </div>
+      </div>
+      <div class="scroll-row" style="margin-bottom:8px;">
+        ${chartTypes.map(item => `<button class="chip ${ct===item.id?'active':''}" onclick="autoSetChartType('${item.id}')">${item.lbl}</button>`).join('')}
+      </div>
+      <div class="scroll-row">
+        <button class="chip ${cp==='all'?'active':''}" onclick="autoSetChartPeriod('all')">Całkowity okres</button>
+        <button class="chip ${cp==='this_year'?'active':''}" onclick="autoSetChartPeriod('this_year')">W tym roku</button>
+        <button class="chip ${cp==='prev_year'?'active':''}" onclick="autoSetChartPeriod('prev_year')">W poprzednim roku</button>
+        <button class="chip ${cp==='this_month'?'active':''}" onclick="autoSetChartPeriod('this_month')">W tym miesiącu</button>
+      </div>
+
+      <div class="auto-chart-meta-strip">
+        <div class="kpi-box"><small>Ostatnia wartość</small><strong class="num">${series.last !== null && isFinite(series.last) ? Number(series.last).toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + ' ' + esc(series.unit) : '—'}</strong></div>
+        <div class="kpi-box"><small>Średnia</small><strong class="num">${series.avg !== null && isFinite(series.avg) ? Number(series.avg).toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + ' ' + esc(series.unit) : '—'}</strong></div>
+        <div class="kpi-box"><small>Zmiana</small><strong class="num ${series.changePct !== null && series.changePct <= 0 ? 'text-ok' : (series.changePct !== null ? 'text-danger' : '')}">${series.changePct !== null && isFinite(series.changePct) ? (series.changePct > 0 ? '+' : '') + series.changePct.toFixed(1) + '%' : '—'}</strong></div>
+      </div>
+
+      ${chartSvgHtml}
+      ${monthlyTableHtml}
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Kalkulator kosztów podróży</div>
+          <div class="card-sub">Wylicza koszt trasy oraz wymagane paliwo w litrach</div>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Odległość (${esc(v.distUnit || 'km')})</label>
+          <input type="number" step="1" min="0" class="input num" id="autoTripDist" value="${esc(tripDistVal)}" oninput="autoOnTripInput()" />
+        </div>
+        <div class="field">
+          <label>Cena / ${esc(v.fuelUnit || 'l')} (PLN)</label>
+          <input type="number" step="0.01" min="0" class="input num" id="autoTripPrice" value="${esc(tripPriceVal)}" oninput="autoOnTripInput()" />
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:4px;">
+        <label>Spalanie (${esc(v.consUnit || 'l/100km')})</label>
+        <input type="number" step="0.01" min="0" class="input num" id="autoTripCons" value="${esc(tripConsVal)}" oninput="autoOnTripInput()" />
+      </div>
+      <div class="auto-trip-result">
+        <small>Szacowany koszt podróży</small>
+        <strong class="num" id="autoTripResultCost">${fmtMoney(initCost)}</strong>
+        <small class="num" id="autoTripResultLiters">Wymagane paliwo: ${initLiters.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} l</small>
+      </div>
     </div>`;
 }
 
@@ -6801,7 +7378,7 @@ function autoRender() {
   const v = autoGetActiveVehicle();
   if (autoState.activeTab === 'home') root.innerHTML = autoRenderHome(v);
   else if (autoState.activeTab === 'timeline') root.innerHTML = autoRenderTimeline(v);
-  else if (autoState.activeTab === 'stats') root.innerHTML = autoRenderPlaceholderStage(v, 'Statystyki, kalkulator i wykresy', 'Ten widok wdrożymy w Etapie 4 na czytelnym tle motywu.');
+  else if (autoState.activeTab === 'stats') root.innerHTML = autoRenderStats(v);
   else root.innerHTML = autoRenderGarage();
 }
 
