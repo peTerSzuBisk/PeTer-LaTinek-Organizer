@@ -1009,6 +1009,56 @@
   .auto-trip-result small { opacity: 0.9; font-weight: 700; display: block; font-size: 11.5px; }
   .auto-trip-result strong { font-size: 28px; font-weight: 900; letter-spacing: -0.02em; display: block; margin: 4px 0; }
 
+
+  /* === MODUŁ AUTO - ETAP 5: RAPORTY (DO SPRZEDAŻY, WŁASNY RAPORT, KOSZT POSIADANIA) === */
+  .auto-report-box {
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--glass-input);
+    border: 1px solid var(--border);
+  }
+  .auto-report-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  .auto-report-table th,
+  .auto-report-table td {
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .auto-report-table th {
+    color: var(--muted);
+    font-weight: 800;
+    font-size: 11px;
+  }
+  .auto-report-check-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  @media (max-width: 520px) {
+    .auto-report-check-grid { grid-template-columns: 1fr; }
+  }
+  .auto-check-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 9px;
+    border-radius: 11px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .auto-check-pill input { accent-color: var(--accent); cursor: pointer; }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -6021,6 +6071,19 @@ function autoDefaultState() {
     tripDist: 100,
     tripPrice: '',
     tripCons: '',
+    repMode: 'custom',
+    repFrom: '',
+    repTo: '',
+    repTitle: '',
+    repIncludeTitle: true,
+    repFuel: true,
+    repCosts: true,
+    repMonthly: true,
+    repCategories: ['Serwis','Przegląd i obsługa','Ubezpieczenie','Rejestracja i dokumenty','Parking','Myjnia i kosmetyka','Opłaty drogowe i winiety','Mandaty i opłaty','Tuning i dodatki'],
+    repPurchasePrice: '',
+    repPurchaseDate: '',
+    repCurrentValue: '',
+    repGeneratedHtml: '',
     fuelLogs: [],
     costLogs: [],
     costTemplates: [],
@@ -7323,12 +7386,247 @@ function autoRenderStats(v) {
         <label>Spalanie (${esc(v.consUnit || 'l/100km')})</label>
         <input type="number" step="0.01" min="0" class="input num" id="autoTripCons" value="${esc(tripConsVal)}" oninput="autoOnTripInput()" />
       </div>
+function autoSetRepMode(mode) {
+  autoState.repMode = mode;
+  autoPersist();
+  autoRender();
+}
+
+function autoToggleRepCategory(catName, checked) {
+  if (!Array.isArray(autoState.repCategories)) autoState.repCategories = [];
+  if (checked && !autoState.repCategories.includes(catName)) {
+    autoState.repCategories.push(catName);
+  } else if (!checked) {
+    autoState.repCategories = autoState.repCategories.filter(x => x !== catName);
+  }
+  autoPersist();
+}
+
+function autoGenerateReportHtml(v) {
+  const d = autoComputeDetailedStats(v);
+  const mode = autoState.repMode || 'custom';
+  const fromEl = document.getElementById('autoRepFrom');
+  const toEl = document.getElementById('autoRepTo');
+  const titleEl = document.getElementById('autoRepTitle');
+  const incTitleEl = document.getElementById('autoRepIncTitle');
+  const incFuelEl = document.getElementById('autoRepIncFuel');
+  const incCostsEl = document.getElementById('autoRepIncCosts');
+  const incMonthlyEl = document.getElementById('autoRepIncMonthly');
+  const purPriceEl = document.getElementById('autoRepPurchasePrice');
+  const purDateEl = document.getElementById('autoRepPurchaseDate');
+  const curValEl = document.getElementById('autoRepCurrentValue');
+
+  if (fromEl) autoState.repFrom = fromEl.value;
+  if (toEl) autoState.repTo = toEl.value;
+  if (titleEl) autoState.repTitle = titleEl.value;
+  if (incTitleEl) autoState.repIncludeTitle = incTitleEl.checked;
+  if (incFuelEl) autoState.repFuel = incFuelEl.checked;
+  if (incCostsEl) autoState.repCosts = incCostsEl.checked;
+  if (incMonthlyEl) autoState.repMonthly = incMonthlyEl.checked;
+  if (purPriceEl) autoState.repPurchasePrice = purPriceEl.value;
+  if (purDateEl) autoState.repPurchaseDate = purDateEl.value;
+  if (curValEl) autoState.repCurrentValue = curValEl.value;
+
+  const repFrom = autoState.repFrom || '';
+  const repTo = autoState.repTo || '';
+  const inRange = iso => {
+    if (!iso) return true;
+    if (repFrom && iso < repFrom) return false;
+    if (repTo && iso > repTo) return false;
+    return true;
+  };
+
+  const logs = (d.st.logsAsc || []).filter(x => inRange(x.date));
+  const selectedCats = new Set((autoState.repCategories || []).map(autoNormalizeCatName));
+  const costs = (d.cst.logs || []).filter(x => inRange(x.date) && (mode === 'ownership' || selectedCats.has(autoNormalizeCatName(x.category))));
+
+  const fuelSum = logs.reduce((s, x) => s + Number(x.totalCost || 0), 0);
+  const litersSum = logs.reduce((s, x) => s + Number(x.liters || 0), 0);
+  const otherSum = costs.reduce((s, x) => s + ((x.isIncome ? -1 : 1) * Number(x.amount || 0)), 0);
+  const totalSum = fuelSum + otherSum;
+
+  const headingTitle = (autoState.repTitle || '').trim() || (
+    mode === 'sale'
+      ? `Raport do sprzedaży · ${v.name}`
+      : (mode === 'ownership' ? `Koszt posiadania · ${v.name}` : `Raport pojazdu · ${v.name}`)
+  );
+
+  let htmlOut = '';
+  if (autoState.repIncludeTitle !== false) {
+    htmlOut += `<div style="font-size:15px;font-weight:900;margin-bottom:4px;">${esc(headingTitle)}</div>`;
+  }
+  const periodDesc = (repFrom || repTo) ? `${repFrom ? fmtDatePL(repFrom) : 'początek'} - ${repTo ? fmtDatePL(repTo) : 'dziś'}` : 'Cały okres';
+  htmlOut += `<div class="card-sub" style="margin-bottom:10px;">Pojazd: <strong>${esc(v.name)}</strong> · Licznik: <strong>${autoFmtOdo(d.curOdo, v.distUnit || 'km')}</strong> · Zakres: ${esc(periodDesc)}</div>`;
+
+  if (v.make || v.model || v.year || v.plate || v.vin) {
+    htmlOut += `<div class="card-sub" style="margin-bottom:10px;">Dane pojazdu: ${esc([v.make, v.model, v.year, v.plate ? 'Nr rej: ' + v.plate : '', v.vin ? 'VIN: ' + v.vin : ''].filter(Boolean).join(' · '))}</div>`;
+  }
+
+  if (mode === 'ownership') {
+    const purPrice = parseFloat(String(autoState.repPurchasePrice || 0).replace(',', '.')) || 0;
+    const curVal = parseFloat(String(autoState.repCurrentValue || 0).replace(',', '.')) || 0;
+    const dep = (purPrice > 0 && curVal >= 0) ? Math.max(0, purPrice - curVal) : 0;
+    const realTotalCost = dep + totalSum;
+    const realCpk = d.totalDist > 0 ? (realTotalCost / d.totalDist) : null;
+
+    htmlOut += `
+      <div class="kpi-row" style="margin-bottom:8px;">
+        <div class="kpi-box"><small>Amortyzacja (zakup - wartość)</small><strong class="num">${fmtMoney(dep)}</strong></div>
+        <div class="kpi-box"><small>Eksploatacja (paliwo + inne)</small><strong class="num">${fmtMoney(totalSum)}</strong></div>
+      </div>
+      <div class="kpi-box" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+        <small style="margin:0;">Rzeczywisty koszt posiadania</small>
+        <strong class="num" style="font-size:16px;">${fmtMoney(realTotalCost)}</strong>
+      </div>
+      ${realCpk !== null ? `<div class="card-sub">Rzeczywisty koszt za km: <strong class="num">${realCpk.toFixed(3)} zł/${esc(v.distUnit || 'km')}</strong></div>` : ''}`;
+  } else {
+    htmlOut += `
+      <div class="kpi-row" style="margin-bottom:8px;grid-template-columns:repeat(3,1fr);">
+        <div class="kpi-box"><small>Paliwo (${litersSum.toFixed(1)} l)</small><strong class="num">${fmtMoney(fuelSum)}</strong></div>
+        <div class="kpi-box"><small>Inne koszty</small><strong class="num">${fmtMoney(otherSum)}</strong></div>
+        <div class="kpi-box"><small>Suma</small><strong class="num">${fmtMoney(totalSum)}</strong></div>
+      </div>`;
+
+    if (autoState.repMonthly !== false) {
+      const mRows = autoBuildMonthlyBreakdown(logs, costs);
+      if (mRows.length) {
+        htmlOut += `<div class="card-sub" style="font-weight:800;margin-top:8px;">Koszty wg miesiąca:</div>`;
+        htmlOut += mRows.map(m => `<div class="auto-month-row"><span>${esc(m.title)}</span><strong class="num">${fmtMoney(m.total)}</strong></div>`).join('');
+      }
+    }
+
+    if (autoState.repFuel !== false && logs.length) {
+      htmlOut += `<div class="card-sub" style="font-weight:800;margin-top:10px;">Tankowania (${logs.length}):</div>`;
+      htmlOut += `<table class="auto-report-table"><thead><tr><th>Data</th><th>Licznik</th><th>Litry / Cena</th><th>Koszt</th></tr></thead><tbody>`;
+      htmlOut += logs.slice().reverse().slice(0, 25).map(l =>
+        `<tr><td>${fmtDatePL(l.date)}</td><td class="num">${autoFmtOdo(l.odometer, v.distUnit || 'km')}</td><td class="num">${Number(l.liters).toFixed(2)} l · ${Number(l.pricePerL || 0).toFixed(2)} zł</td><td class="num"><strong>${fmtMoney(l.totalCost)}</strong></td></tr>`
+      ).join('');
+      htmlOut += `</tbody></table>`;
+    }
+
+    if (autoState.repCosts !== false && costs.length) {
+      htmlOut += `<div class="card-sub" style="font-weight:800;margin-top:10px;">Inne koszty i przychody (${costs.length}):</div>`;
+      htmlOut += `<table class="auto-report-table"><thead><tr><th>Data</th><th>Kategoria / Tytuł</th><th>Licznik</th><th>Kwota</th></tr></thead><tbody>`;
+      htmlOut += costs.slice().reverse().slice(0, 25).map(c => {
+        const catL = autoNormalizeCatName(c.category);
+        return `<tr><td>${fmtDatePL(c.date)}</td><td><strong>${esc(c.title || catL)}</strong><div class="card-sub">${esc(catL)}</div></td><td class="num">${c.odometer ? autoFmtOdo(c.odometer, v.distUnit || 'km') : '—'}</td><td class="num"><strong>${c.isIncome ? '+' : ''}${fmtMoney(c.amount)}</strong></td></tr>`;
+      }).join('');
+      htmlOut += `</tbody></table>`;
+    }
+  }
+
+  autoState.repGeneratedHtml = htmlOut;
+  autoPersist();
+  const outBox = document.getElementById('autoReportOutputBox');
+  if (outBox) outBox.innerHTML = htmlOut;
+  showToast('Wygenerowano raport');
+}
+
+function autoCopyReportText() {
+  const box = document.getElementById('autoReportOutputBox');
+  if (!box || !box.innerText.trim()) {
+    showToast('Najpierw kliknij Utwórz raport');
+    return;
+  }
+  const txt = box.innerText.trim();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast('Skopiowano raport do schowka')).catch(() => showToast('Nie udało się skopiować'));
+  } else {
+    showToast('Raport gotowy do zaznaczenia poniżej');
+  }
+}
+
+function autoRenderReportSection(v) {
+  const rm = autoState.repMode || 'custom';
+  const catNames = ['Serwis','Przegląd i obsługa','Ubezpieczenie','Rejestracja i dokumenty','Parking','Myjnia i kosmetyka','Opłaty drogowe i winiety','Mandaty i opłaty','Tuning i dodatki'];
+  const activeCats = new Set((autoState.repCategories || catNames).map(autoNormalizeCatName));
+
+  let modeFieldsHtml = '';
+  if (rm === 'ownership') {
+    modeFieldsHtml = `
+      <div class="row-2">
+        <div class="field"><label>Cena zakupu (PLN)</label><input type="number" step="100" class="input num" id="autoRepPurchasePrice" value="${esc(autoState.repPurchasePrice || '')}" placeholder="np. 145000" /></div>
+        <div class="field"><label>Data zakupu</label><input type="date" class="input" id="autoRepPurchaseDate" value="${esc(autoState.repPurchaseDate || '')}" /></div>
+      </div>
+      <div class="field"><label>Bieżąca szacowana wartość (PLN)</label><input type="number" step="100" class="input num" id="autoRepCurrentValue" value="${esc(autoState.repCurrentValue || '')}" placeholder="np. 125000" /></div>`;
+  } else if (rm === 'sale') {
+    modeFieldsHtml = `
+      <div class="card-sub" style="font-weight:800;margin-bottom:5px;">Kategorie do przekazania kupującemu:</div>
+      <div class="auto-report-check-grid" style="margin-bottom:10px;">
+        ${catNames.map(cn => `
+          <label class="auto-check-pill">
+            <input type="checkbox" ${activeCats.has(cn) ? 'checked' : ''} onchange="autoToggleRepCategory('${esc(cn)}', this.checked)" />
+            <span>${esc(cn)}</span>
+          </label>
+        `).join('')}
+      </div>`;
+  } else {
+    modeFieldsHtml = `
+      <div class="row-2">
+        <div class="field"><label>Początek okresu</label><input type="date" class="input" id="autoRepFrom" value="${esc(autoState.repFrom || '')}" /></div>
+        <div class="field"><label>Koniec okresu</label><input type="date" class="input" id="autoRepTo" value="${esc(autoState.repTo || '')}" /></div>
+      </div>
+      <div class="auto-report-check-grid" style="margin-bottom:8px;">
+        <label class="auto-check-pill"><input type="checkbox" id="autoRepIncFuel" ${autoState.repFuel !== false ? 'checked' : ''} /><span>Tankowania i paliwo</span></label>
+        <label class="auto-check-pill"><input type="checkbox" id="autoRepIncCosts" ${autoState.repCosts !== false ? 'checked' : ''} /><span>Inne koszty i przychody</span></label>
+        <label class="auto-check-pill"><input type="checkbox" id="autoRepIncMonthly" ${autoState.repMonthly !== false ? 'checked' : ''} /><span>Koszty wg miesiąca</span></label>
+      </div>
+      <div class="card-sub" style="font-weight:800;margin-bottom:5px;">Filtr kategorii kosztów:</div>
+      <div class="auto-report-check-grid" style="margin-bottom:10px;">
+        ${catNames.map(cn => `
+          <label class="auto-check-pill">
+            <input type="checkbox" ${activeCats.has(cn) ? 'checked' : ''} onchange="autoToggleRepCategory('${esc(cn)}', this.checked)" />
+            <span>${esc(cn)}</span>
+          </label>
+        `).join('')}
+      </div>`;
+  }
+
+  return `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Generator raportów pojazdu</div>
+          <div class="card-sub">Raport do sprzedaży, własny raport oraz koszt posiadania</div>
+        </div>
+      </div>
+
+      <div class="seg-tabs">
+        <button class="seg-btn ${rm==='custom'?'active':''}" onclick="autoSetRepMode('custom')">Własny raport</button>
+        <button class="seg-btn ${rm==='sale'?'active':''}" onclick="autoSetRepMode('sale')">Do sprzedaży</button>
+        <button class="seg-btn ${rm==='ownership'?'active':''}" onclick="autoSetRepMode('ownership')">Koszt posiadania</button>
+      </div>
+
+      ${modeFieldsHtml}
+
+      <div class="field">
+        <label>Własny tytuł (opcjonalnie)</label>
+        <input class="input" id="autoRepTitle" value="${esc(autoState.repTitle || '')}" placeholder="Np. Historia serwisowa BMW 440i" />
+      </div>
+      <label class="auto-check-pill" style="margin-bottom:12px;">
+        <input type="checkbox" id="autoRepIncTitle" ${autoState.repIncludeTitle !== false ? 'checked' : ''} />
+        <span>Dołącz nazwę raportu</span>
+      </label>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="autoGenerateReportHtml(autoGetActiveVehicle())">Utwórz raport</button>
+        <button type="button" class="btn btn-soft" onclick="autoCopyReportText()">Kopiuj treść</button>
+      </div>
+
+      <div class="auto-report-box" id="autoReportOutputBox">
+        ${autoState.repGeneratedHtml || '<div class="empty-state" style="padding:12px;">Kliknij „Utwórz raport”, aby wygenerować podgląd dla pojazdu ' + esc(v.name) + '.</div>'}
+      </div>
+    </div>`;
+}
+
       <div class="auto-trip-result">
         <small>Szacowany koszt podróży</small>
         <strong class="num" id="autoTripResultCost">${fmtMoney(initCost)}</strong>
         <small class="num" id="autoTripResultLiters">Wymagane paliwo: ${initLiters.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} l</small>
       </div>
-    </div>`;
+    </div>
+
+    ${autoRenderReportSection(v)}`;
 }
 
 function autoRenderGarage() {
