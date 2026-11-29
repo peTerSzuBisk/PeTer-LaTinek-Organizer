@@ -547,13 +547,75 @@
   }
   .org-proj-row:last-child { margin-bottom: 0; }
 
+
+  /* === EKRAN LOGOWANIA FIREBASE + STATUS CHMURY === */
+  .auth-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .auth-overlay.hidden { display: none; }
+  .auth-card {
+    width: 100%; max-width: 400px;
+    background: var(--glass-strong);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--border);
+    border-radius: 26px; padding: 24px 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.28);
+  }
+  .auth-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .auth-err {
+    display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 12px;
+    background: var(--danger-soft); color: var(--danger);
+    font-size: 12.5px; font-weight: 700;
+  }
+  .auth-err.show { display: block; }
+  .sync-dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    background: var(--muted); flex-shrink: 0;
+  }
+  .sync-dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .sync-dot.busy { background: var(--warn); }
+  .sync-dot.err { background: var(--danger); }
+
 </style>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
 <div class="bg-canvas">
   <div class="orb orb-1"></div>
   <div class="orb orb-2"></div>
   <div class="orb orb-3"></div>
+</div>
+
+
+<!-- EKRAN LOGOWANIA FIREBASE -->
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card">
+    <div class="auth-head">
+      <div class="brand-badge" style="width:44px;height:44px;font-size:15px;">P&amp;L</div>
+      <div>
+        <div style="font-size:17px;font-weight:900;letter-spacing:-0.01em;">Organizer PeTer &amp; LaTinek</div>
+        <div class="card-sub">Prywatny dostęp z synchronizacją na żywo</div>
+      </div>
+    </div>
+    <div class="auth-err" id="authError"></div>
+    <form onsubmit="fbLogin(event)">
+      <div class="field">
+        <label>Adres e-mail</label>
+        <input type="email" id="authEmail" class="input" required autocomplete="username" placeholder="Wpisz swój e-mail" />
+      </div>
+      <div class="field">
+        <label>Hasło</label>
+        <input type="password" id="authPass" class="input" required autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <button type="submit" class="btn btn-primary" id="authSubmitBtn" style="width:100%;margin-top:4px;padding:12px;">Zaloguj się</button>
+    </form>
+  </div>
 </div>
 
 <header class="topbar">
@@ -580,6 +642,10 @@
       <button class="icon-pill" onclick="openThemeModal()" title="Motyw kolorystyczny">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="10.5" r="2.5"/><circle cx="8.5" cy="7.5" r="2.5"/><circle cx="6.5" cy="12.5" r="2.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>
         <span class="hide-xs">Motyw</span>
+      </button>
+      <button class="icon-pill" id="btnCloudStatus" onclick="fbOpenAccountMenu()" title="Status chmury i wylogowanie">
+        <span class="sync-dot" id="syncDot"></span>
+        <span class="hide-xs" id="syncLabel">Chmura</span>
       </button>
     </div>
   </div>
@@ -1651,6 +1717,7 @@ function loadState() {
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  if (typeof fbSchedulePush === 'function') fbSchedulePush('budget');
 }
 
 let toastTimer = null;
@@ -1665,6 +1732,7 @@ function showToast(msg) {
 function openConfirm(title, desc, onConfirm) {
   document.getElementById('confirmTitle').textContent = title;
   document.getElementById('confirmDesc').textContent = desc;
+  document.getElementById('confirmOkBtn').textContent = 'Potwierdź';
   ui.confirmAction = onConfirm;
   openModal('modalConfirm');
 }
@@ -3382,6 +3450,7 @@ function orgLoadState() {
 
 function orgPersist() {
   try { localStorage.setItem(ORG_STORAGE_KEY, JSON.stringify(orgState)); } catch (e) {}
+  if (typeof fbSchedulePush === 'function') fbSchedulePush('organizer');
 }
 
 let shellState = loadShellState();
@@ -4241,6 +4310,187 @@ function renderAll() {
 document.getElementById('customFrom').value = monthDateISO(-1, 1);
 document.getElementById('customTo').value = monthDateISO(1, 28);
 renderAll();
+/* =====================================================================
+   FIREBASE AUTH + CLOUD FIRESTORE (SYNCHRONIZACJA NA ŻYWO)
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDYzHPuE6Ypq2jVyd1tHLSadWmzNbLDK7A",
+  authDomain: "organizer-pl.firebaseapp.com",
+  projectId: "organizer-pl",
+  storageBucket: "organizer-pl.firebasestorage.app",
+  messagingSenderId: "174669616884",
+  appId: "1:174669616884:web:ccd6102350749101cd30a1",
+  measurementId: "G-FP6LEYE9S8"
+};
+
+let fbAuth = null;
+let fbDb = null;
+let fbUser = null;
+let fbClientId = uid('dev');
+let fbApplyingRemote = false;
+let fbUnsubs = [];
+let fbTimers = { budget: null, organizer: null };
+let fbReady = { budget: false, organizer: false };
+
+function fbSetStatus(mode, text) {
+  const dot = document.getElementById('syncDot');
+  const lbl = document.getElementById('syncLabel');
+  if (dot) dot.className = 'sync-dot ' + mode;
+  if (lbl) lbl.textContent = text;
+}
+
+function fbSchedulePush(which) {
+  if (!fbDb || !fbUser || fbApplyingRemote || !fbReady[which]) return;
+  fbSetStatus('busy', 'Zapis...');
+  clearTimeout(fbTimers[which]);
+  fbTimers[which] = setTimeout(() => fbPushNow(which), 350);
+}
+
+function fbPushNow(which) {
+  if (!fbDb || !fbUser) return;
+  const docRef = fbDb.collection('dom').doc(which);
+  const dataObj = which === 'budget' ? state : orgState;
+  docRef.set({
+    payload: JSON.stringify(dataObj),
+    updatedBy: fbUser.email || '',
+    clientId: fbClientId,
+    updatedAt: Date.now()
+  }).then(() => {
+    fbSetStatus('ok', 'Online');
+  }).catch(err => {
+    console.error('Firestore write error:', err);
+    fbSetStatus('err', 'Błąd');
+    showToast('Błąd zapisu w chmurze - sprawdź sieć lub reguły');
+  });
+}
+
+function fbStartSync() {
+  fbStopSync();
+  if (!fbDb || !fbUser) return;
+  fbSetStatus('busy', 'Łączenie...');
+
+  ['budget', 'organizer'].forEach(which => {
+    const docRef = fbDb.collection('dom').doc(which);
+    const unsub = docRef.onSnapshot(snap => {
+      if (!snap.exists) {
+        fbReady[which] = true;
+        fbPushNow(which);
+        return;
+      }
+      const d = snap.data() || {};
+      fbReady[which] = true;
+      if (d.clientId === fbClientId) {
+        fbSetStatus('ok', 'Online');
+        return;
+      }
+      if (typeof d.payload === 'string') {
+        try {
+          const parsed = JSON.parse(d.payload);
+          fbApplyingRemote = true;
+          if (which === 'budget') {
+            state = { ...defaultState(), ...parsed };
+            if (Array.isArray(state.plans)) {
+              state.plans.forEach(p => { if (typeof p.linkedTransferId === 'undefined') p.linkedTransferId = null; });
+            }
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          } else {
+            orgState = { ...orgDefaultState(), ...parsed };
+            try { localStorage.setItem(ORG_STORAGE_KEY, JSON.stringify(orgState)); } catch (e) {}
+          }
+          renderAll();
+          fbApplyingRemote = false;
+          fbSetStatus('ok', 'Online');
+        } catch (e) {
+          fbApplyingRemote = false;
+          console.error('Parse remote payload error:', e);
+        }
+      }
+    }, err => {
+      console.error('Firestore snapshot error:', err);
+      fbSetStatus('err', 'Brak dostępu');
+      showToast('Brak dostępu do bazy Firestore (sprawdź reguły)');
+    });
+    fbUnsubs.push(unsub);
+  });
+}
+
+function fbStopSync() {
+  fbUnsubs.forEach(u => { try { u(); } catch (e) {} });
+  fbUnsubs = [];
+  fbReady.budget = false;
+  fbReady.organizer = false;
+}
+
+function fbLogin(e) {
+  e.preventDefault();
+  if (!fbAuth) return;
+  const email = document.getElementById('authEmail').value.trim();
+  const pass = document.getElementById('authPass').value;
+  const errBox = document.getElementById('authError');
+  const btn = document.getElementById('authSubmitBtn');
+  errBox.classList.remove('show');
+  btn.disabled = true;
+  btn.textContent = 'Logowanie...';
+
+  fbAuth.signInWithEmailAndPassword(email, pass)
+    .then(() => {
+      document.getElementById('authPass').value = '';
+      btn.disabled = false;
+      btn.textContent = 'Zaloguj się';
+    })
+    .catch(err => {
+      btn.disabled = false;
+      btn.textContent = 'Zaloguj się';
+      let msg = 'Nie udało się zalogować. Sprawdź e-mail i hasło.';
+      if (err && err.code === 'auth/too-many-requests') msg = 'Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.';
+      if (err && err.code === 'auth/network-request-failed') msg = 'Brak połączenia z internetem.';
+      errBox.textContent = msg;
+      errBox.classList.add('show');
+    });
+}
+
+function fbOpenAccountMenu() {
+  if (!fbUser) return;
+  openConfirm(
+    'Konto w chmurze',
+    `Zalogowano jako: ${fbUser.email}. Czy chcesz się wylogować z tego urządzenia?`,
+    () => {
+      fbStopSync();
+      if (fbAuth) fbAuth.signOut();
+      showToast('Wylogowano');
+    }
+  );
+  document.getElementById('confirmOkBtn').textContent = 'Wyloguj';
+}
+
+(function initFirebase() {
+  if (typeof firebase === 'undefined') {
+    fbSetStatus('err', 'Offline');
+    document.getElementById('authOverlay').classList.add('hidden');
+    return;
+  }
+  try {
+    firebase.initializeApp(firebaseConfig);
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+    fbAuth.onAuthStateChanged(user => {
+      fbUser = user;
+      const overlay = document.getElementById('authOverlay');
+      if (user) {
+        overlay.classList.add('hidden');
+        fbStartSync();
+      } else {
+        fbStopSync();
+        fbSetStatus('', 'Wylog.');
+        overlay.classList.remove('hidden');
+      }
+    });
+  } catch (e) {
+    console.error('Firebase init error:', e);
+    fbSetStatus('err', 'Błąd');
+  }
+})();
+
 </script>
 </body>
-</html>
+  </html>
