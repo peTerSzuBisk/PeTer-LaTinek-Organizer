@@ -7389,6 +7389,14 @@ function autoRenderStats(v) {
         <label>Spalanie (${esc(v.consUnit || 'l/100km')})</label>
         <input type="number" step="0.01" min="0" class="input num" id="autoTripCons" value="${esc(tripConsVal)}" oninput="autoOnTripInput()" />
       </div>
+      <div class="auto-trip-result">
+        <small>Szacowany koszt podróży</small>
+        <strong class="num" id="autoTripResultCost">${fmtMoney(initCost)}</strong>
+        <small class="num" id="autoTripResultLiters">Wymagane paliwo: ${initLiters.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} l</small>
+      </div>
+    </div>`;
+}
+
 function autoSetRepMode(mode) {
   autoState.repMode = mode;
   autoPersist();
@@ -7621,6 +7629,9 @@ function autoRenderReportSection(v) {
       </div>
     </div>`;
 }
+
+
+
 
       <div class="auto-trip-result">
         <small>Szacowany koszt podróży</small>
