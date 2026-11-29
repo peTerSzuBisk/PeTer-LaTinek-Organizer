@@ -806,6 +806,64 @@
   }
   .org-subtask-del:hover { color: var(--danger); background: var(--danger-soft); }
 
+
+  /* === MODUŁ AUTO (ETAP 1: GARAŻ, POJAZDY, PRZEŁĄCZNIK 3 MODUŁÓW) === */
+  @media (max-width: 680px) {
+    .module-switch { order: 3; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .mod-btn { text-align: center; padding: 8px 6px; font-size: 12px; }
+  }
+  .auto-root { display: flex; flex-direction: column; gap: 14px; }
+  .auto-car-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; border-radius: var(--radius);
+    background: var(--glass-strong); border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .auto-car-thumb {
+    width: 48px; height: 48px; border-radius: 14px; overflow: hidden; flex-shrink: 0;
+    background: var(--accent-soft); color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1.5px solid var(--border); font-weight: 900; font-size: 18px;
+  }
+  .auto-car-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .auto-car-select {
+    width: 100%; border: none; background: transparent; color: var(--text);
+    font-family: inherit; font-size: 16px; font-weight: 900; outline: none;
+    cursor: pointer; padding: 0;
+  }
+  .auto-car-select option { background: var(--bg); color: var(--text); }
+  .auto-garage-card {
+    border-radius: var(--radius); overflow: hidden;
+    background: var(--glass); border: 1px solid var(--border);
+    box-shadow: var(--shadow); transition: border-color 0.15s, transform 0.12s;
+    cursor: pointer;
+  }
+  .auto-garage-card:hover { border-color: var(--accent); }
+  .auto-garage-card.active { border: 2px solid var(--accent); }
+  .auto-garage-banner {
+    width: 100%; height: 150px; object-fit: cover; display: block;
+    background: var(--glass-input);
+  }
+  .auto-garage-placeholder {
+    width: 100%; height: 112px;
+    background: linear-gradient(135deg, var(--accent-soft), rgba(128,128,128,0.08));
+    display: flex; align-items: center; justify-content: center;
+    color: var(--accent);
+  }
+  .auto-spec-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  }
+  .auto-spec-item {
+    padding: 9px 11px; border-radius: 12px;
+    background: var(--glass-input); border: 1px solid var(--border);
+  }
+  .auto-spec-item small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .auto-spec-item strong { font-size: 13.5px; font-weight: 800; }
+  .auto-photo-preview {
+    width: 100%; max-height: 170px; object-fit: cover;
+    border-radius: 14px; border: 1px solid var(--border);
+  }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -857,6 +915,7 @@
     <div class="module-switch" role="tablist" aria-label="Moduł aplikacji">
       <button class="mod-btn active" data-mod="organizer" onclick="setAppModule('organizer')">Zadania</button>
       <button class="mod-btn" data-mod="budget" onclick="setAppModule('budget')">Budżet</button>
+      <button class="mod-btn" data-mod="auto" onclick="setAppModule('auto')">Auto</button>
     </div>
     <div class="top-actions">
       <button class="icon-pill" id="btnProfile" onclick="openProfileModal()" title="Przełącz profil">
@@ -1163,6 +1222,11 @@
     </div>
   </section>
   </div>
+
+  <!-- MODUŁ 3: AUTO -->
+  <div id="module-auto" class="app-module">
+    <div id="autoAppRoot" class="auto-root"></div>
+  </div>
 </main>
 
 <button class="fab" id="mainFab" onclick="handleFabClick()" title="Dodaj zadanie lub wpis">+</button>
@@ -1210,6 +1274,24 @@
     <button class="nav-btn" data-view="categories" onclick="setView('categories')">
       <svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/></svg>
       <span>Kategorie</span>
+    </button>
+  </div>
+  <div class="bottom-nav-inner" id="navAuto" style="display:none;grid-template-columns:repeat(4,1fr);">
+    <button class="nav-btn active" data-autotab="home" onclick="autoSetTab('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>Pulpit</span>
+    </button>
+    <button class="nav-btn" data-autotab="timeline" onclick="autoSetTab('timeline')">
+      <svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+      <span>Oś czasu</span>
+    </button>
+    <button class="nav-btn" data-autotab="stats" onclick="autoSetTab('stats')">
+      <svg viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+      <span>Statystyki</span>
+    </button>
+    <button class="nav-btn" data-autotab="garage" onclick="autoSetTab('garage')">
+      <svg viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg>
+      <span>Pojazdy</span>
     </button>
   </div>
 </nav>
@@ -1844,6 +1926,141 @@
 </div>
 
 
+
+<!-- MODAL: POJAZD (MODUŁ AUTO - ETAP 1) -->
+<div class="modal-bg" id="autoVehicleModal" onclick="bgClose(event,'autoVehicleModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="autoVehicleModalTitle">Nowy pojazd</div>
+      <button class="close-x" onclick="closeModal('autoVehicleModal')">&times;</button>
+    </div>
+    <form onsubmit="autoSaveVehicle(event)">
+      <input type="hidden" id="autoVehId" />
+      <div class="field">
+        <label>Zdjęcie pojazdu (opcjonalnie)</label>
+        <div id="autoVehPhotoPreviewWrap" style="margin-bottom:8px;display:none;">
+          <img id="autoVehPhotoPreview" class="auto-photo-preview" alt="Podgląd auta" />
+          <button type="button" class="btn btn-sm btn-danger" style="margin-top:6px;" onclick="autoClearVehiclePhoto()">Usuń zdjęcie</button>
+        </div>
+        <input type="file" accept="image/*" class="input" id="autoVehPhotoInput" onchange="autoHandleVehiclePhoto(event)" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Nazwa pojazdu</label>
+          <input class="input" id="autoVehName" required placeholder="np. BMW 440i" />
+        </div>
+        <div class="field">
+          <label>Opis</label>
+          <input class="input" id="autoVehDesc" placeholder="np. Cabrio F33 LCI" />
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Aktualny licznik (km)</label>
+          <input type="number" step="1" min="0" class="input num" id="autoVehOdometer" placeholder="0" />
+        </div>
+        <div class="field">
+          <label>Właściciel / Profil</label>
+          <select class="input" id="autoVehOwner">
+            <option value="both">LaTinek &amp; PeTer</option>
+            <option value="latinek">LaTinek</option>
+            <option value="peter">PeTer</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card-sub" style="font-weight:800;margin:6px 0 8px;">Jednostki i paliwo</div>
+      <div class="row-2">
+        <div class="field">
+          <label>Jednostka długości</label>
+          <select class="input" id="autoVehDistUnit">
+            <option value="km">Kilometry (km)</option>
+            <option value="mi">Mile (mi)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Jednostka paliwa</label>
+          <select class="input" id="autoVehFuelUnit">
+            <option value="l">Litry (l)</option>
+            <option value="gal">Galony (gal)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Jednostka zużycia paliwa</label>
+          <select class="input" id="autoVehConsUnit">
+            <option value="l/100km">l/100km</option>
+            <option value="km/l">km/l</option>
+            <option value="mpg">mpg</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Typ paliwa (bak 1)</label>
+          <select class="input" id="autoVehFuelType">
+            <option value="Benzyna">Benzyna</option>
+            <option value="Diesel">Diesel</option>
+            <option value="LPG">LPG</option>
+            <option value="Hybryda">Hybryda</option>
+            <option value="Elektryczny">Elektryczny</option>
+          </select>
+        </div>
+      </div>
+      <div class="list-row" style="margin-bottom:10px;">
+        <div>
+          <div class="list-title">Dwa baki</div>
+          <div class="card-sub">Np. Benzyna + LPG</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoVehDualTank" onchange="autoToggleDualTankUI()"><span class="slider"></span></label>
+      </div>
+      <div class="row-2" id="autoVehSecondFuelRow" style="display:none;">
+        <div class="field">
+          <label>Typ paliwa (bak 2)</label>
+          <select class="input" id="autoVehFuelType2">
+            <option value="LPG">LPG</option>
+            <option value="Benzyna">Benzyna</option>
+            <option value="CNG">CNG</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Pojemność baku 2 (l)</label>
+          <input type="number" step="0.1" min="0" class="input num" id="autoVehTankCap2" placeholder="np. 45.0" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Pojemność baku 1 (opcjonalnie, l)</label>
+        <input type="number" step="0.1" min="0" class="input num" id="autoVehTankCap1" placeholder="np. 60.0" />
+      </div>
+
+      <div class="card-sub" style="font-weight:800;margin:6px 0 8px;">Dane pojazdu (opcjonalnie)</div>
+      <div class="row-2">
+        <div class="field"><label>Marka</label><input class="input" id="autoVehMake" placeholder="np. BMW" /></div>
+        <div class="field"><label>Model</label><input class="input" id="autoVehModel" placeholder="np. 440i" /></div>
+      </div>
+      <div class="row-2">
+        <div class="field"><label>Rocznik</label><input type="number" min="1950" max="2035" class="input num" id="autoVehYear" placeholder="np. 2020" /></div>
+        <div class="field"><label>Numer rejestracyjny</label><input class="input" id="autoVehPlate" placeholder="np. EPA..." /></div>
+      </div>
+      <div class="row-2">
+        <div class="field"><label>VIN</label><input class="input" id="autoVehVin" placeholder="17 znaków VIN" /></div>
+        <div class="field"><label>Ubezpieczenie</label><input class="input" id="autoVehInsurance" placeholder="np. Warta" /></div>
+      </div>
+      <div class="list-row" style="margin-bottom:12px;">
+        <div>
+          <div class="list-title">Pojazd aktywny</div>
+          <div class="card-sub">Widoczny na głównym przełączniku aut</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoVehActive" checked><span class="slider"></span></label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="autoDeleteVehBtn" class="btn btn-danger" style="display:none;" onclick="autoAskDeleteCurrentVehicle()">Usuń</button>
+        <button type="button" class="btn btn-soft" onclick="closeModal('autoVehicleModal')">Anuluj</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;">Zapisz pojazd</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <script>
 const STORAGE_KEY = 'pt_organizer_budget_v3';
@@ -4076,7 +4293,8 @@ function loadShellState() {
     const raw = localStorage.getItem(SHELL_STORAGE_KEY);
     if (raw) {
       const p = JSON.parse(raw);
-      return { activeModule: p.activeModule === 'budget' ? 'budget' : 'organizer' };
+      const valid = ['organizer', 'budget', 'auto'];
+      return { activeModule: valid.includes(p.activeModule) ? p.activeModule : 'organizer' };
     }
   } catch (e) {}
   return { activeModule: 'organizer' };
@@ -4117,7 +4335,8 @@ let orgTempPhotoData = '';
 })();
 
 function setAppModule(mod) {
-  shellState.activeModule = mod === 'budget' ? 'budget' : 'organizer';
+  const valid = ['organizer', 'budget', 'auto'];
+  shellState.activeModule = valid.includes(mod) ? mod : 'organizer';
   saveShellState();
   renderAll();
 }
@@ -4135,6 +4354,7 @@ function jumpToBudgetPlan() {
 
 function handleFabClick() {
   if (shellState.activeModule === 'budget') openTxModal();
+  else if (shellState.activeModule === 'auto') autoHandleFabClick();
   else orgOpenTaskModal();
 }
 
@@ -5109,17 +5329,18 @@ function orgAskResetDemo() {
 function exportFullBackup() {
   const payload = {
     app: 'Organizer PeTer & LaTinek',
-    unifiedVersion: 1,
+    unifiedVersion: 2,
     exportedAt: new Date().toISOString(),
     shell: shellState,
     organizer: orgState,
-    budget: state
+    budget: state,
+    auto: autoState
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `organizer-budzet-backup-${todayISO(0)}.json`;
+  a.download = `organizer-budzet-auto-backup-${todayISO(0)}.json`;
   a.click();
   URL.revokeObjectURL(url);
   showToast('Pobrano pełną kopię zapasową JSON');
@@ -5136,6 +5357,7 @@ function importFullBackup(e) {
       if (parsed.organizer && parsed.budget) {
         orgState = { ...orgDefaultState(), ...parsed.organizer };
         state = { ...defaultState(), ...parsed.budget };
+        if (parsed.auto) autoState = { ...autoDefaultState(), ...parsed.auto };
         if (parsed.shell && parsed.shell.activeModule) shellState.activeModule = parsed.shell.activeModule;
         imported = true;
       } else if (Array.isArray(parsed.tasks) && Array.isArray(parsed.projects)) {
@@ -5144,6 +5366,9 @@ function importFullBackup(e) {
         imported = true;
       } else if (Array.isArray(parsed.wallets) && Array.isArray(parsed.transactions)) {
         state = { ...defaultState(), ...parsed };
+        imported = true;
+      } else if (Array.isArray(parsed.vehicles)) {
+        autoState = { ...autoDefaultState(), ...parsed };
         imported = true;
       }
       if (!imported) {
@@ -5155,6 +5380,7 @@ function importFullBackup(e) {
       }
       saveState();
       orgPersist();
+      autoPersist();
       saveShellState();
       closeModal('modalTheme');
       renderAll();
@@ -5169,7 +5395,9 @@ function importFullBackup(e) {
 
 /* MASTER RENDER (ZUNIFIKOWANY) */
 function renderAll() {
-  const isBud = shellState.activeModule === 'budget';
+  const mod = shellState.activeModule;
+  const isBud = mod === 'budget';
+  const isAuto = mod === 'auto';
   document.documentElement.setAttribute('data-theme', state.theme);
 
   const profObj = getProfileObj(state.activeProfile);
@@ -5181,18 +5409,22 @@ function renderAll() {
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
       : orgUserAvatarHTML(state.activeProfile, 'sm');
   }
-  document.getElementById('topbarSub').textContent = `${isBud ? 'Budżet Domowy' : 'Zadania'} · ${profShort}`;
+  const modLabel = isBud ? 'Budżet Domowy' : (isAuto ? 'Auto i Garaż' : 'Zadania');
+  document.getElementById('topbarSub').textContent = `${modLabel} · ${profShort}`;
   document.getElementById('btnHideBal').style.display = isBud ? 'inline-flex' : 'none';
   document.getElementById('btnHideBal').classList.toggle('active', state.hideBalance);
 
-  document.querySelectorAll('.mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === shellState.activeModule));
-  document.getElementById('module-organizer').classList.toggle('active', !isBud);
+  document.querySelectorAll('.mod-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === mod));
+  document.getElementById('module-organizer').classList.toggle('active', mod === 'organizer');
   document.getElementById('module-budget').classList.toggle('active', isBud);
-  document.getElementById('navOrganizer').style.display = isBud ? 'none' : 'grid';
+  document.getElementById('module-auto').classList.toggle('active', isAuto);
+  document.getElementById('navOrganizer').style.display = mod === 'organizer' ? 'grid' : 'none';
   document.getElementById('navBudget').style.display = isBud ? 'grid' : 'none';
-  document.getElementById('mainFab').title = isBud ? 'Dodaj wpis lub przesunięcie' : 'Dodaj zadanie';
+  document.getElementById('navAuto').style.display = isAuto ? 'grid' : 'none';
+  document.getElementById('mainFab').title = isBud ? 'Dodaj wpis lub przesunięcie' : (isAuto ? 'Dodaj pojazd' : 'Dodaj zadanie');
 
   document.querySelectorAll('#navOrganizer .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.orgtab === orgState.activeTab));
+  document.querySelectorAll('#navAuto .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.autotab === autoState.activeTab));
   document.querySelectorAll('[data-sim]').forEach(b => b.classList.toggle('active', Number(b.dataset.sim) === state.simMode));
   document.querySelectorAll('[data-th]').forEach(b => b.classList.toggle('active', Number(b.dataset.th) === state.chartThreshold));
 
@@ -5203,9 +5435,443 @@ function renderAll() {
     if (ui.view === 'history') renderHistory();
     if (ui.view === 'wallets') renderWallets();
     if (ui.view === 'categories') renderCategoriesManager();
+  } else if (isAuto) {
+    autoRender();
   } else {
     orgRender();
   }
+}
+
+
+/* =====================================================================
+   MODUŁ AUTO - ETAP 1: GARAŻ, POJAZDY, KONFIGURACJA AUTA
+   ===================================================================== */
+const AUTO_STORAGE_KEY = 'pt_auto_garage_v1';
+
+function autoDefaultState() {
+  return {
+    activeTab: 'home',
+    activeVehicleId: 'veh_bmw440i',
+    vehicles: [
+      {
+        id: 'veh_bmw440i',
+        name: 'BMW 440i',
+        desc: 'Cabrio F33 LCI',
+        owner: 'latinek',
+        odometer: 110994,
+        distUnit: 'km',
+        fuelUnit: 'l',
+        consUnit: 'l/100km',
+        fuelType: 'Benzyna',
+        dualTank: false,
+        fuelType2: 'LPG',
+        tankCap1: 60.0,
+        tankCap2: 0,
+        make: 'BMW',
+        model: '440i',
+        year: 2020,
+        plate: 'EPA',
+        vin: 'WBA4Z5C08L5N13453',
+        insurance: 'Warta',
+        active: true,
+        photo: ''
+      },
+      {
+        id: 'veh_fiat500c',
+        name: 'Fiat 500c',
+        desc: 'Gucci Look 1.2',
+        owner: 'peter',
+        odometer: 0,
+        distUnit: 'km',
+        fuelUnit: 'l',
+        consUnit: 'l/100km',
+        fuelType: 'Benzyna',
+        dualTank: false,
+        fuelType2: 'LPG',
+        tankCap1: 35.0,
+        tankCap2: 0,
+        make: 'Fiat',
+        model: '500c',
+        year: 2010,
+        plate: '',
+        vin: '',
+        insurance: '',
+        active: true,
+        photo: ''
+      }
+    ],
+    fuelLogs: [],
+    costLogs: [],
+    reminders: []
+  };
+}
+
+function autoLoadState() {
+  try {
+    const raw = localStorage.getItem(AUTO_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...autoDefaultState(), ...parsed };
+    }
+  } catch (e) {}
+  const d = autoDefaultState();
+  try { localStorage.setItem(AUTO_STORAGE_KEY, JSON.stringify(d)); } catch (e) {}
+  return d;
+}
+
+function autoPersist() {
+  try { localStorage.setItem(AUTO_STORAGE_KEY, JSON.stringify(autoState)); } catch (e) {}
+  if (typeof fbSchedulePush === 'function') fbSchedulePush('auto');
+}
+
+let autoState = autoLoadState();
+let autoTempVehPhoto = '';
+
+function autoFmtOdo(val, unit = 'km') {
+  return Number(val || 0).toLocaleString('pl-PL') + ' ' + unit;
+}
+
+function autoGetVisibleVehicles() {
+  const prof = state.activeProfile;
+  if (prof === 'all' || prof === 'both') return autoState.vehicles;
+  const matched = autoState.vehicles.filter(v => v.owner === prof || v.owner === 'both');
+  return matched.length ? matched : autoState.vehicles;
+}
+
+function autoGetActiveVehicle() {
+  const list = autoGetVisibleVehicles();
+  if (!list.length) return null;
+  let v = list.find(x => x.id === autoState.activeVehicleId);
+  if (!v) {
+    v = list.find(x => x.active) || list[0];
+    autoState.activeVehicleId = v.id;
+  }
+  return v;
+}
+
+function autoSetTab(tab) {
+  autoState.activeTab = tab;
+  autoPersist();
+  document.querySelectorAll('#navAuto .nav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.autotab === tab);
+  });
+  autoRender();
+}
+
+function autoSelectVehicle(vehId) {
+  autoState.activeVehicleId = vehId;
+  autoPersist();
+  autoRender();
+}
+
+function autoHandleFabClick() {
+  autoOpenVehicleModal();
+}
+
+function autoVehicleSelectorBarHTML(v) {
+  const list = autoGetVisibleVehicles();
+  if (!v) return '';
+  const thumbHtml = v.photo
+    ? `<img src="${v.photo}" alt="${esc(v.name)}" />`
+    : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg>`;
+  const opts = list.map(item =>
+    `<option value="${item.id}" ${item.id === v.id ? 'selected' : ''}>${esc(item.name)} (${autoFmtOdo(item.odometer, item.distUnit || 'km')})</option>`
+  ).join('');
+  return `
+    <div class="auto-car-bar">
+      <div class="auto-car-thumb">${thumbHtml}</div>
+      <div style="flex:1;min-width:0;">
+        <select class="auto-car-select" onchange="autoSelectVehicle(this.value)" aria-label="Wybierz pojazd">
+          ${opts}
+        </select>
+        <div class="card-sub">${esc(v.desc || `${v.make || ''} ${v.model || ''}`.trim() || 'Aktywny pojazd')} · <strong>${autoFmtOdo(v.odometer, v.distUnit || 'km')}</strong></div>
+      </div>
+      <button class="btn btn-soft btn-sm" onclick="autoOpenVehicleModal('${v.id}')" title="Edytuj dane pojazdu">Edytuj</button>
+    </div>`;
+}
+
+function autoRenderHome(v) {
+  if (!v) {
+    return `
+      <div class="card empty-state">
+        <div class="card-title" style="margin-bottom:6px;">Garaż jest pusty</div>
+        <div class="card-sub" style="margin-bottom:14px;">Dodaj swój pierwszy samochód, aby śledzić spalanie, koszty i przeglądy.</div>
+        <button class="btn btn-primary" onclick="autoOpenVehicleModal()">+ Dodaj pojazd</button>
+      </div>`;
+  }
+  const fuelBadge = v.dualTank ? `${v.fuelType} + ${v.fuelType2}` : v.fuelType;
+  const ownerLabel = getProfileObj(v.owner || 'both').short;
+  return `
+    ${autoVehicleSelectorBarHTML(v)}
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Paliwo</div>
+          <div class="card-sub">Podsumowanie dla aktywnego pojazdu</div>
+        </div>
+        <span class="tag-pill">${esc(fuelBadge.toUpperCase())}</span>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-box"><small>Średnie spalanie (${esc(v.consUnit || 'l/100km')})</small><strong class="num">0,000</strong></div>
+        <div class="kpi-box"><small>Ostatnie spalanie (${esc(v.consUnit || 'l/100km')})</small><strong class="num">0,000</strong></div>
+      </div>
+      <div class="kpi-box" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
+        <small style="margin:0;">Ostatnia cena paliwa</small>
+        <strong class="num text-muted">Brak tankowań (Etap 2)</strong>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Koszty</div>
+          <div class="card-sub">Paliwo i inne koszty eksploatacji</div>
+        </div>
+        <span class="badge b-transfer">Etap 3</span>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-box"><small>W tym miesiącu · Paliwo</small><strong class="num">0,00 zł</strong></div>
+        <div class="kpi-box"><small>W tym miesiącu · Inne koszty</small><strong class="num">0,00 zł</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Karta pojazdu</div>
+          <div class="card-sub">Dane techniczne i rejestracja · Profil: ${esc(ownerLabel)}</div>
+        </div>
+        <button class="btn btn-soft btn-sm" onclick="autoOpenVehicleModal('${v.id}')">Konfiguruj</button>
+      </div>
+      <div class="auto-spec-grid">
+        <div class="auto-spec-item"><small>Marka i model</small><strong>${esc(`${v.make || '-'} ${v.model || ''}`.trim())}</strong></div>
+        <div class="auto-spec-item"><small>Rocznik / Rejestracja</small><strong>${esc(v.year || '-')} ${v.plate ? '· ' + esc(v.plate) : ''}</strong></div>
+        <div class="auto-spec-item"><small>Pojemność baku</small><strong class="num">${v.tankCap1 ? v.tankCap1 + ' ' + (v.fuelUnit || 'l') : '-'}${v.dualTank && v.tankCap2 ? ' + ' + v.tankCap2 + ' l' : ''}</strong></div>
+        <div class="auto-spec-item"><small>Ubezpieczenie</small><strong>${esc(v.insurance || '-')}</strong></div>
+      </div>
+      ${v.vin ? `<div class="auto-spec-item" style="margin-top:8px;"><small>Numer VIN</small><strong class="num" style="letter-spacing:0.04em;">${esc(v.vin)}</strong></div>` : ''}
+    </div>`;
+}
+
+function autoRenderPlaceholderStage(v, title, stageHint) {
+  return `
+    ${autoVehicleSelectorBarHTML(v)}
+    <div class="card empty-state">
+      <div class="card-title" style="margin-bottom:6px;">${esc(title)}</div>
+      <div class="card-sub">${esc(stageHint)}</div>
+    </div>`;
+}
+
+function autoRenderGarage() {
+  const list = autoGetVisibleVehicles();
+  const cards = list.map(v => {
+    const isAct = v.id === autoState.activeVehicleId;
+    const fuelText = v.dualTank ? `${v.fuelType} + ${v.fuelType2}` : v.fuelType;
+    const banner = v.photo
+      ? `<img class="auto-garage-banner" src="${v.photo}" alt="${esc(v.name)}" />`
+      : `<div class="auto-garage-placeholder"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg></div>`;
+    return `
+      <div class="auto-garage-card ${isAct ? 'active' : ''}" onclick="autoSelectVehicle('${v.id}')">
+        ${banner}
+        <div style="padding:13px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="min-width:0;">
+            <div style="font-size:15.5px;font-weight:900;display:flex;align-items:center;gap:7px;">
+              <span>${esc(v.name)}</span>
+              ${isAct ? '<span class="badge b-paid">Wybrany</span>' : ''}
+              ${v.active === false ? '<span class="badge b-cancelled">Nieaktywny</span>' : ''}
+            </div>
+            <div class="card-sub" style="margin-top:2px;">
+              ${autoFmtOdo(v.odometer, v.distUnit || 'km')} · ${esc(v.fuelUnit || 'l')} · ${esc(v.consUnit || 'l/100km')} · ${esc(fuelText)}
+            </div>
+            ${(v.plate || v.insurance) ? `<div class="card-sub" style="margin-top:2px;">${v.plate ? 'Rej: ' + esc(v.plate) : ''}${v.plate && v.insurance ? ' · ' : ''}${v.insurance ? 'OC: ' + esc(v.insurance) : ''}</div>` : ''}
+          </div>
+          <button class="btn btn-soft btn-sm" onclick="event.stopPropagation(); autoOpenVehicleModal('${v.id}')">Edytuj</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Pojazdy w garażu</div>
+          <div class="card-sub">Kliknij pojazd, aby przełączyć, lub dodaj nowe auto</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="autoOpenVehicleModal()">+ Dodaj pojazd</button>
+      </div>
+      <div class="item-list">${cards || '<div class="empty-state">Brak pojazdów</div>'}</div>
+    </div>`;
+}
+
+function autoRender() {
+  const root = document.getElementById('autoAppRoot');
+  if (!root) return;
+  const v = autoGetActiveVehicle();
+  if (autoState.activeTab === 'home') root.innerHTML = autoRenderHome(v);
+  else if (autoState.activeTab === 'timeline') root.innerHTML = autoRenderPlaceholderStage(v, 'Oś czasu i dziennik tankowań', 'Ten widok wdrożymy w Etapie 2 (tankowania) oraz Etapie 3 (koszty i przypomnienia).');
+  else if (autoState.activeTab === 'stats') root.innerHTML = autoRenderPlaceholderStage(v, 'Statystyki, kalkulator i wykresy', 'Ten widok wdrożymy w Etapie 4 na czytelnym tle motywu.');
+  else root.innerHTML = autoRenderGarage();
+}
+
+function autoToggleDualTankUI() {
+  const dual = document.getElementById('autoVehDualTank').checked;
+  document.getElementById('autoVehSecondFuelRow').style.display = dual ? 'grid' : 'none';
+}
+
+function autoOpenVehicleModal(vehId = '') {
+  const delBtn = document.getElementById('autoDeleteVehBtn');
+  const prevWrap = document.getElementById('autoVehPhotoPreviewWrap');
+  const prevImg = document.getElementById('autoVehPhotoPreview');
+  document.getElementById('autoVehPhotoInput').value = '';
+
+  if (vehId) {
+    const v = autoState.vehicles.find(x => x.id === vehId);
+    if (!v) return;
+    document.getElementById('autoVehicleModalTitle').textContent = 'Edytuj pojazd: ' + v.name;
+    document.getElementById('autoVehId').value = v.id;
+    document.getElementById('autoVehName').value = v.name || '';
+    document.getElementById('autoVehDesc').value = v.desc || '';
+    document.getElementById('autoVehOdometer').value = v.odometer || 0;
+    document.getElementById('autoVehOwner').value = v.owner || 'both';
+    document.getElementById('autoVehDistUnit').value = v.distUnit || 'km';
+    document.getElementById('autoVehFuelUnit').value = v.fuelUnit || 'l';
+    document.getElementById('autoVehConsUnit').value = v.consUnit || 'l/100km';
+    document.getElementById('autoVehFuelType').value = v.fuelType || 'Benzyna';
+    document.getElementById('autoVehDualTank').checked = !!v.dualTank;
+    document.getElementById('autoVehFuelType2').value = v.fuelType2 || 'LPG';
+    document.getElementById('autoVehTankCap1').value = v.tankCap1 || '';
+    document.getElementById('autoVehTankCap2').value = v.tankCap2 || '';
+    document.getElementById('autoVehMake').value = v.make || '';
+    document.getElementById('autoVehModel').value = v.model || '';
+    document.getElementById('autoVehYear').value = v.year || '';
+    document.getElementById('autoVehPlate').value = v.plate || '';
+    document.getElementById('autoVehVin').value = v.vin || '';
+    document.getElementById('autoVehInsurance').value = v.insurance || '';
+    document.getElementById('autoVehActive').checked = v.active !== false;
+    autoTempVehPhoto = v.photo || '';
+    delBtn.style.display = autoState.vehicles.length > 1 ? 'inline-flex' : 'none';
+  } else {
+    document.getElementById('autoVehicleModalTitle').textContent = 'Nowy pojazd';
+    document.getElementById('autoVehId').value = '';
+    document.getElementById('autoVehName').value = '';
+    document.getElementById('autoVehDesc').value = '';
+    document.getElementById('autoVehOdometer').value = '';
+    document.getElementById('autoVehOwner').value = (state.activeProfile === 'latinek' || state.activeProfile === 'peter') ? state.activeProfile : 'both';
+    document.getElementById('autoVehDistUnit').value = 'km';
+    document.getElementById('autoVehFuelUnit').value = 'l';
+    document.getElementById('autoVehConsUnit').value = 'l/100km';
+    document.getElementById('autoVehFuelType').value = 'Benzyna';
+    document.getElementById('autoVehDualTank').checked = false;
+    document.getElementById('autoVehFuelType2').value = 'LPG';
+    document.getElementById('autoVehTankCap1').value = '';
+    document.getElementById('autoVehTankCap2').value = '';
+    document.getElementById('autoVehMake').value = '';
+    document.getElementById('autoVehModel').value = '';
+    document.getElementById('autoVehYear').value = '';
+    document.getElementById('autoVehPlate').value = '';
+    document.getElementById('autoVehVin').value = '';
+    document.getElementById('autoVehInsurance').value = '';
+    document.getElementById('autoVehActive').checked = true;
+    autoTempVehPhoto = '';
+    delBtn.style.display = 'none';
+  }
+
+  autoToggleDualTankUI();
+  if (autoTempVehPhoto) {
+    prevImg.src = autoTempVehPhoto;
+    prevWrap.style.display = 'block';
+  } else {
+    prevWrap.style.display = 'none';
+  }
+  openModal('autoVehicleModal');
+}
+
+function autoHandleVehiclePhoto(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 840;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      autoTempVehPhoto = canvas.toDataURL('image/jpeg', 0.76);
+      document.getElementById('autoVehPhotoPreview').src = autoTempVehPhoto;
+      document.getElementById('autoVehPhotoPreviewWrap').style.display = 'block';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function autoClearVehiclePhoto() {
+  autoTempVehPhoto = '';
+  document.getElementById('autoVehPhotoInput').value = '';
+  document.getElementById('autoVehPhotoPreviewWrap').style.display = 'none';
+}
+
+function autoSaveVehicle(e) {
+  e.preventDefault();
+  const id = document.getElementById('autoVehId').value;
+  const name = document.getElementById('autoVehName').value.trim();
+  if (!name) { showToast('Podaj nazwę pojazdu'); return; }
+  const payload = {
+    id: id || uid('veh'),
+    name,
+    desc: document.getElementById('autoVehDesc').value.trim(),
+    owner: document.getElementById('autoVehOwner').value,
+    odometer: Math.max(0, parseInt(document.getElementById('autoVehOdometer').value, 10) || 0),
+    distUnit: document.getElementById('autoVehDistUnit').value,
+    fuelUnit: document.getElementById('autoVehFuelUnit').value,
+    consUnit: document.getElementById('autoVehConsUnit').value,
+    fuelType: document.getElementById('autoVehFuelType').value,
+    dualTank: document.getElementById('autoVehDualTank').checked,
+    fuelType2: document.getElementById('autoVehFuelType2').value,
+    tankCap1: parseFloat(String(document.getElementById('autoVehTankCap1').value).replace(',', '.')) || 0,
+    tankCap2: parseFloat(String(document.getElementById('autoVehTankCap2').value).replace(',', '.')) || 0,
+    make: document.getElementById('autoVehMake').value.trim(),
+    model: document.getElementById('autoVehModel').value.trim(),
+    year: parseInt(document.getElementById('autoVehYear').value, 10) || '',
+    plate: document.getElementById('autoVehPlate').value.trim().toUpperCase(),
+    vin: document.getElementById('autoVehVin').value.trim().toUpperCase(),
+    insurance: document.getElementById('autoVehInsurance').value.trim(),
+    active: document.getElementById('autoVehActive').checked,
+    photo: autoTempVehPhoto
+  };
+
+  if (id) {
+    const idx = autoState.vehicles.findIndex(v => v.id === id);
+    if (idx !== -1) autoState.vehicles[idx] = { ...autoState.vehicles[idx], ...payload };
+    showToast('Zapisano dane pojazdu');
+  } else {
+    autoState.vehicles.push(payload);
+    autoState.activeVehicleId = payload.id;
+    showToast('Dodano nowy pojazd do garażu');
+  }
+  autoPersist();
+  closeModal('autoVehicleModal');
+  autoRender();
+}
+
+function autoAskDeleteCurrentVehicle() {
+  const id = document.getElementById('autoVehId').value;
+  if (!id || autoState.vehicles.length <= 1) return;
+  openConfirm('Usuń pojazd', 'Czy na pewno usunąć ten pojazd z garażu?', () => {
+    autoState.vehicles = autoState.vehicles.filter(v => v.id !== id);
+    if (autoState.activeVehicleId === id && autoState.vehicles[0]) {
+      autoState.activeVehicleId = autoState.vehicles[0].id;
+    }
+    autoPersist();
+    closeModal('autoVehicleModal');
+    autoRender();
+    showToast('Pojazd usunięty');
+  });
 }
 
 document.getElementById('customFrom').value = monthDateISO(-1, 1);
@@ -5465,8 +6131,8 @@ let fbUser = null;
 let fbClientId = uid('dev');
 let fbApplyingRemote = false;
 let fbUnsubs = [];
-let fbTimers = { budget: null, organizer: null };
-let fbReady = { budget: false, organizer: false };
+let fbTimers = { budget: null, organizer: null, auto: null };
+let fbReady = { budget: false, organizer: false, auto: false };
 
 function fbSetStatus(mode, text) {
   const dot = document.getElementById('syncDot');
@@ -5485,7 +6151,7 @@ function fbSchedulePush(which) {
 function fbPushNow(which) {
   if (!fbDb || !fbUser) return;
   const docRef = fbDb.collection('dom').doc(which);
-  const dataObj = which === 'budget' ? state : orgState;
+  const dataObj = which === 'budget' ? state : (which === 'auto' ? autoState : orgState);
   docRef.set({
     payload: JSON.stringify(dataObj),
     updatedBy: fbUser.email || '',
@@ -5505,7 +6171,7 @@ function fbStartSync() {
   if (!fbDb || !fbUser) return;
   fbSetStatus('busy', 'Łączenie...');
 
-  ['budget', 'organizer'].forEach(which => {
+  ['budget', 'organizer', 'auto'].forEach(which => {
     const docRef = fbDb.collection('dom').doc(which);
     const unsub = docRef.onSnapshot(snap => {
       if (!snap.exists) {
@@ -5529,6 +6195,9 @@ function fbStartSync() {
               state.plans.forEach(p => { if (typeof p.linkedTransferId === 'undefined') p.linkedTransferId = null; });
             }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          } else if (which === 'auto') {
+            autoState = { ...autoDefaultState(), ...parsed };
+            try { localStorage.setItem(AUTO_STORAGE_KEY, JSON.stringify(autoState)); } catch (e) {}
           } else {
             orgState = { ...orgDefaultState(), ...parsed };
             try { localStorage.setItem(ORG_STORAGE_KEY, JSON.stringify(orgState)); } catch (e) {}
@@ -5555,6 +6224,7 @@ function fbStopSync() {
   fbUnsubs = [];
   fbReady.budget = false;
   fbReady.organizer = false;
+  fbReady.auto = false;
 }
 
 function fbLogin(e) {
