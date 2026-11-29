@@ -1061,7 +1061,6 @@
 
 
 </style>
-
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -1072,7 +1071,6 @@
   <div class="orb orb-2"></div>
   <div class="orb orb-3"></div>
 </div>
-
 
 <!-- EKRAN LOGOWANIA FIREBASE -->
 <div class="auth-overlay" id="authOverlay">
@@ -1088,11 +1086,11 @@
     <div id="authFormBox" role="form" aria-label="Logowanie">
       <div class="field">
         <label>Adres e-mail</label>
-        <input type="email" id="authEmail" class="input" required autocomplete="username" placeholder="Wpisz swój e-mail" onkeydown="if(event.key==='Enter'){event.preventDefault();fbLogin(event);}" />
+        <input type="email" id="authEmail" class="input" autocomplete="username" placeholder="Wpisz swój e-mail" onkeydown="if(event.key==='Enter'){event.preventDefault();fbLogin(event);}" />
       </div>
       <div class="field">
         <label>Hasło</label>
-        <input type="password" id="authPass" class="input" required autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter'){event.preventDefault();fbLogin(event);}" />
+        <input type="password" id="authPass" class="input" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter'){event.preventDefault();fbLogin(event);}" />
       </div>
       <button type="button" class="btn btn-primary" id="authSubmitBtn" style="width:100%;margin-top:4px;padding:12px;" onclick="fbLogin(event)">Zaloguj się</button>
     </div>
@@ -1493,6 +1491,7 @@
 </nav>
 
 <div id="toast" class="toast"></div>
+
 
 <!-- MODAL: PROFILE -->
 <div class="modal-bg" id="modalProfile" onclick="bgClose(event,'modalProfile')">
@@ -2624,7 +2623,9 @@
   </div>
 </div>
 
+
 <script>
+
 const STORAGE_KEY = 'pt_organizer_budget_v3';
 
 const PROFILES = [
@@ -8413,6 +8414,7 @@ document.getElementById('customFrom').value = monthDateISO(-1, 1);
 document.getElementById('customTo').value = monthDateISO(1, 28);
 renderAll();
 
+
 /* =====================================================================
    SKANER PARAGONÓW AI (GEMINI API)
    ===================================================================== */
@@ -8762,43 +8764,80 @@ function fbStopSync() {
   fbReady.auto = false;
 }
 
+function fbEnsureAuthReady() {
+  if (fbAuth) return true;
+  if (typeof firebase !== 'undefined' && firebase.apps && !firebase.apps.length) {
+    try {
+      firebase.initializeApp(firebaseConfig);
+    } catch (e) {}
+  }
+  if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+    try {
+      fbAuth = firebase.auth();
+      fbDb = firebase.firestore();
+      return Boolean(fbAuth);
+    } catch (e) {}
+  }
+  return false;
+}
+
+function fbShowLoginError(text) {
+  const errBox = document.getElementById('authError');
+  if (errBox) {
+    errBox.textContent = text;
+    errBox.classList.add('show');
+  } else {
+    alert(text);
+  }
+}
+
 function fbLogin(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  const email = (document.getElementById('authEmail').value || '').trim();
-  const pass = document.getElementById('authPass').value || '';
+  const emailEl = document.getElementById('authEmail');
+  const passEl = document.getElementById('authPass');
   const errBox = document.getElementById('authError');
   const btn = document.getElementById('authSubmitBtn');
-  errBox.classList.remove('show');
+  const email = (emailEl && emailEl.value ? emailEl.value : '').trim();
+  const pass = passEl && passEl.value ? passEl.value : '';
+
+  if (errBox) errBox.classList.remove('show');
 
   if (!email || !pass) {
-    errBox.textContent = 'Wpisz adres e-mail oraz hasło.';
-    errBox.classList.add('show');
+    fbShowLoginError('Wpisz adres e-mail oraz hasło.');
     return;
   }
 
-  if (!fbAuth) {
-    errBox.textContent = 'Moduł logowania Firebase nie jest jeszcze gotowy. Sprawdź połączenie z internetem i odśwież stronę.';
-    errBox.classList.add('show');
+  if (!fbEnsureAuthReady()) {
+    fbShowLoginError('Moduł Firebase nie załadował się. Sprawdź połączenie z internetem i odśwież stronę.');
     return;
   }
 
-  btn.disabled = true;
-  btn.textContent = 'Logowanie...';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Logowanie...';
+  }
 
   fbAuth.signInWithEmailAndPassword(email, pass)
     .then(() => {
-      document.getElementById('authPass').value = '';
-      btn.disabled = false;
-      btn.textContent = 'Zaloguj się';
+      if (passEl) passEl.value = '';
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Zaloguj się';
+      }
+      const overlay = document.getElementById('authOverlay');
+      if (overlay) overlay.classList.add('hidden');
     })
     .catch(err => {
-      btn.disabled = false;
-      btn.textContent = 'Zaloguj się';
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Zaloguj się';
+      }
       let msg = 'Nie udało się zalogować. Sprawdź e-mail i hasło.';
       if (err && err.code === 'auth/too-many-requests') msg = 'Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.';
-      if (err && err.code === 'auth/network-request-failed') msg = 'Brak połączenia z internetem.';
-      errBox.textContent = msg;
-      errBox.classList.add('show');
+      else if (err && err.code === 'auth/network-request-failed') msg = 'Brak połączenia z internetem.';
+      else if (err && err.code === 'auth/invalid-credential') msg = 'Nieprawidłowy e-mail lub hasło.';
+      else if (err && err.message) msg = err.message;
+      fbShowLoginError(msg);
     });
 }
 
@@ -8819,23 +8858,22 @@ function fbOpenAccountMenu() {
 (function initFirebase() {
   if (typeof firebase === 'undefined') {
     fbSetStatus('err', 'Offline');
-    document.getElementById('authOverlay').classList.add('hidden');
     return;
   }
   try {
-    firebase.initializeApp(firebaseConfig);
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     fbAuth = firebase.auth();
     fbDb = firebase.firestore();
     fbAuth.onAuthStateChanged(user => {
       fbUser = user;
       const overlay = document.getElementById('authOverlay');
       if (user) {
-        overlay.classList.add('hidden');
+        if (overlay) overlay.classList.add('hidden');
         fbStartSync();
       } else {
         fbStopSync();
         fbSetStatus('', 'Wylog.');
-        overlay.classList.remove('hidden');
+        if (overlay) overlay.classList.remove('hidden');
       }
     });
   } catch (e) {
@@ -8843,6 +8881,13 @@ function fbOpenAccountMenu() {
     fbSetStatus('err', 'Błąd');
   }
 })();
+
+document.addEventListener('DOMContentLoaded', function() {
+  const loginBtn = document.getElementById('authSubmitBtn');
+  if (loginBtn) {
+    loginBtn.onclick = function(ev) { fbLogin(ev); };
+  }
+});
 
 let orgDragState = {
   taskId: null,
@@ -8999,6 +9044,7 @@ document.addEventListener('touchend', function() {
   }
   setTimeout(() => { orgDragState.suppressNextClick = false; }, 120);
 });
+
 
 </script>
 </body>
