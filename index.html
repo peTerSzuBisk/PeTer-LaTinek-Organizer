@@ -7624,15 +7624,6 @@ function autoRenderReportSection(v) {
         <button type="button" class="btn btn-soft" onclick="autoCopyReportText()">Kopiuj treść</button>
       </div>
 
-      <div class="auto-report-box" id="autoReportOutputBox">
-        ${autoState.repGeneratedHtml || '<div class="empty-state" style="padding:12px;">Kliknij „Utwórz raport”, aby wygenerować podgląd dla pojazdu ' + esc(v.name) + '.</div>'}
-      </div>
-    </div>`;
-}
-
-
-
-
       <div class="auto-trip-result">
         <small>Szacowany koszt podróży</small>
         <strong class="num" id="autoTripResultCost">${fmtMoney(initCost)}</strong>
