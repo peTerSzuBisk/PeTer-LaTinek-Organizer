@@ -1719,6 +1719,16 @@
           <input class="input" id="orgTaskTags" placeholder="pilne, dom, auto" />
         </div>
       </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Godzina od (opcjonalnie)</label>
+          <input type="time" class="input" id="orgTaskTimeFrom" />
+        </div>
+        <div class="field">
+          <label>Godzina do (opcjonalnie)</label>
+          <input type="time" class="input" id="orgTaskTimeTo" />
+        </div>
+      </div>
       <div class="field">
         <label>Zdjęcie (auto-kompresja)</label>
         <input type="file" accept="image/*" class="input" id="orgTaskPhotoInput" onchange="orgHandlePhotoUpload(event)" />
@@ -4288,11 +4298,32 @@ function orgSetTab(tab) {
   orgRender();
 }
 
+
+function orgFormatTimeRange(t) {
+  const f = (t && t.timeFrom) ? String(t.timeFrom).trim() : '';
+  const to = (t && t.timeTo) ? String(t.timeTo).trim() : '';
+  if (f && to) return `${f} - ${to}`;
+  if (f) return `od ${f}`;
+  if (to) return `do ${to}`;
+  return '';
+}
+
 function orgGCalLink(t) {
   const dateClean = (t.date || todayISO(0)).replace(/-/g, '');
-  const details = encodeURIComponent((t.desc || '') + ' | Profil: ' + orgGetUser(t.user).name);
+  const timeRange = orgFormatTimeRange(t);
+  const f = (t && t.timeFrom) ? String(t.timeFrom).replace(':', '').trim() : '';
+  const to = (t && t.timeTo) ? String(t.timeTo).replace(':', '').trim() : '';
+  let datesParam = `${dateClean}/${dateClean}`;
+  if (f && /^\d{4}$/.test(f)) {
+    const startDT = `${dateClean}T${f}00`;
+    const endHM = (to && /^\d{4}$/.test(to)) ? to : String(Math.min(2359, Number(f) + 100)).padStart(4, '0');
+    const endDT = `${dateClean}T${endHM}00`;
+    datesParam = `${startDT}/${endDT}`;
+  }
+  const extraTime = timeRange ? ` | Godzina: ${timeRange}` : '';
+  const details = encodeURIComponent((t.desc || '') + extraTime + ' | Profil: ' + orgGetUser(t.user).name);
   const title = encodeURIComponent(t.title);
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dateClean}/${dateClean}&details=${details}`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${datesParam}&details=${details}`;
 }
 
 function orgCycleStatus(taskId) {
@@ -4370,7 +4401,7 @@ function orgRenderTaskCard(t, compactKanban = false) {
         ${subtaskBadgeHtml}
         <span class="badge" style="background:var(--accent-soft);color:var(--text);">${orgUserAvatarHTML(u.id, 'xs')} ${esc(u.name)}</span>
         <span class="badge" style="background:var(--glass);border:1px solid var(--border);color:var(--text);">${esc(p.emoji)} ${esc(p.name)}</span>
-        ${t.date ? `<span class="badge ${isOverdue ? 'org-badge-overdue' : ''}" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">📅 ${fmtDatePL(t.date)}${isOverdue ? ' · Po terminie' : ''}</span>` : ''}
+        ${(t.date || orgFormatTimeRange(t)) ? `<span class="badge ${isOverdue ? 'org-badge-overdue' : ''}" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">📅 ${t.date ? fmtDatePL(t.date) : ''}${orgFormatTimeRange(t) ? `${t.date ? ' · ' : ''}🕒 ${esc(orgFormatTimeRange(t))}` : ''}${isOverdue ? ' · Po terminie' : ''}</span>` : ''}
         ${tagsHtml}
       </div>
       <div class="org-task-actions" onclick="event.stopPropagation()">
@@ -4884,6 +4915,8 @@ function orgOpenTaskModal(taskId = null, presetDate = null) {
     document.getElementById('orgTaskStatus').value = t.status;
     document.getElementById('orgTaskPriority').value = t.priority;
     document.getElementById('orgTaskDate').value = t.date || '';
+    document.getElementById('orgTaskTimeFrom').value = t.timeFrom || '';
+    document.getElementById('orgTaskTimeTo').value = t.timeTo || '';
     document.getElementById('orgTaskTags').value = (t.tags || []).join(', ');
     orgDraftSubtasks = Array.isArray(t.subtasks) ? t.subtasks.map(s => ({ ...s })) : [];
     orgTempPhotoData = t.photo || '';
@@ -4899,6 +4932,8 @@ function orgOpenTaskModal(taskId = null, presetDate = null) {
     document.getElementById('orgTaskStatus').value = 'open';
     document.getElementById('orgTaskPriority').value = 'medium';
     document.getElementById('orgTaskDate').value = presetDate || todayISO(0);
+    document.getElementById('orgTaskTimeFrom').value = '';
+    document.getElementById('orgTaskTimeTo').value = '';
     document.getElementById('orgTaskTags').value = '';
     orgDraftSubtasks = [];
     orgTempPhotoData = '';
@@ -4964,6 +4999,8 @@ function orgSaveTask(e) {
     status: document.getElementById('orgTaskStatus').value,
     priority: document.getElementById('orgTaskPriority').value,
     date: document.getElementById('orgTaskDate').value,
+    timeFrom: (document.getElementById('orgTaskTimeFrom').value || '').trim(),
+    timeTo: (document.getElementById('orgTaskTimeTo').value || '').trim(),
     tags: document.getElementById('orgTaskTags').value.split(',').map(s => s.trim()).filter(Boolean),
     subtasks: orgDraftSubtasks.map(s => ({ ...s })),
     photo: orgTempPhotoData
