@@ -759,6 +759,53 @@
     max-width: 340px;
   }
 
+
+  /* === PODZADANIA / CHECKLISTA W ZADANIACH === */
+  .org-subtasks-box {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 9px 10px; border-radius: 12px;
+    background: var(--glass); border: 1px solid var(--border);
+  }
+  .org-subtask-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; line-height: 1.35; cursor: pointer;
+    padding: 3px 4px; border-radius: 8px;
+    transition: background 0.15s;
+  }
+  .org-subtask-row:hover { background: var(--accent-soft); }
+  .org-subtask-chk {
+    width: 17px; height: 17px; accent-color: var(--accent);
+    cursor: pointer; flex-shrink: 0; margin: 0;
+  }
+  .org-subtask-text { flex: 1; min-width: 0; word-break: break-word; }
+  .org-subtask-text.done { text-decoration: line-through; opacity: 0.55; }
+  .org-subtask-prog {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  .org-subtask-prog.all-done {
+    background: var(--ok-soft); color: var(--ok);
+    border-color: rgba(22, 163, 74, 0.3);
+  }
+  .org-modal-subtasks {
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;
+  }
+  .org-modal-subtask-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 11px;
+    background: var(--glass-input); border: 1px solid var(--border);
+  }
+  .org-modal-subtask-item span { flex: 1; font-size: 13px; word-break: break-word; }
+  .org-modal-subtask-item span.done { text-decoration: line-through; opacity: 0.55; }
+  .org-subtask-del {
+    border: none; background: transparent; color: var(--muted);
+    font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer;
+    border-radius: 6px;
+  }
+  .org-subtask-del:hover { color: var(--danger); background: var(--danger-soft); }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1621,7 +1668,18 @@
       </div>
       <div class="field">
         <label>Opis i notatki</label>
-        <textarea class="input" id="orgTaskDesc" rows="3" placeholder="Szczegóły, adres, link..."></textarea>
+        <textarea class="input" id="orgTaskDesc" rows="2" placeholder="Szczegóły, adres, link..."></textarea>
+      </div>
+      <div class="field">
+        <label style="display:flex;align-items:center;justify-content:space-between;">
+          <span>Podzadania (opcjonalnie)</span>
+          <span id="orgModalSubtaskCounter" class="num" style="color:var(--accent);"></span>
+        </label>
+        <div id="orgModalSubtasksList" class="org-modal-subtasks"></div>
+        <div style="display:flex;gap:6px;">
+          <input type="text" class="input" id="orgNewSubtaskInput" placeholder="Wpisz podzadanie i kliknij +" onkeydown="if(event.key==='Enter'){event.preventDefault();orgAddDraftSubtask();}" />
+          <button type="button" class="btn btn-soft" onclick="orgAddDraftSubtask()" style="padding:0 14px;font-size:18px;">+</button>
+        </div>
       </div>
       <div class="row-2">
         <div class="field">
@@ -4276,6 +4334,21 @@ function orgRenderTaskCard(t, compactKanban = false) {
   const isOverdue = Boolean(t.date && t.status !== 'done' && t.date < todayISO(0));
   const tagsHtml = (t.tags || []).map(tag => `<span class="tag-pill">#${esc(tag)}</span>`).join('');
   const photoHtml = t.photo ? `<img class="org-task-thumb" src="${t.photo}" alt="Załącznik" />` : '';
+  const subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
+  const subDoneCount = subtasks.filter(s => s.done).length;
+  const subAllDone = subtasks.length > 0 && subDoneCount === subtasks.length;
+  const subtaskBadgeHtml = subtasks.length
+    ? `<span class="org-subtask-prog num ${subAllDone ? 'all-done' : ''}" title="Ukończone podzadania">☑ ${subDoneCount}/${subtasks.length}</span>`
+    : '';
+  const subtasksListHtml = subtasks.length ? `
+    <div class="org-subtasks-box" onclick="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+      ${subtasks.map(s => `
+        <label class="org-subtask-row">
+          <input type="checkbox" class="org-subtask-chk" ${s.done ? 'checked' : ''} onchange="orgToggleSubtask('${t.id}', '${s.id}', this.checked)" />
+          <span class="org-subtask-text ${s.done ? 'done' : ''}">${esc(s.title)}</span>
+        </label>
+      `).join('')}
+    </div>` : '';
   const kanbanAttrs = compactKanban
     ? ` draggable="true" data-task-id="${t.id}" ondragstart="orgHandleDragStart(event, '${t.id}')" ondragend="orgHandleDragEnd(event)" ontouchstart="orgHandleTouchStart(event, '${t.id}')"`
     : '';
@@ -4291,8 +4364,10 @@ function orgRenderTaskCard(t, compactKanban = false) {
           ${ORG_STATUS_LABELS[t.status]}
         </button>
       </div>
+      ${subtasksListHtml}
       ${photoHtml}
       <div class="org-task-meta">
+        ${subtaskBadgeHtml}
         <span class="badge" style="background:var(--accent-soft);color:var(--text);">${orgUserAvatarHTML(u.id, 'xs')} ${esc(u.name)}</span>
         <span class="badge" style="background:var(--glass);border:1px solid var(--border);color:var(--text);">${esc(p.emoji)} ${esc(p.name)}</span>
         ${t.date ? `<span class="badge ${isOverdue ? 'org-badge-overdue' : ''}" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">📅 ${fmtDatePL(t.date)}${isOverdue ? ' · Po terminie' : ''}</span>` : ''}
@@ -4736,12 +4811,66 @@ function orgPopulateSelects() {
   ).join('');
 }
 
+let orgDraftSubtasks = [];
+
+function orgRenderDraftSubtasks() {
+  const listEl = document.getElementById('orgModalSubtasksList');
+  const cntEl = document.getElementById('orgModalSubtaskCounter');
+  if (!listEl) return;
+  if (cntEl) {
+    const doneCnt = orgDraftSubtasks.filter(s => s.done).length;
+    cntEl.textContent = orgDraftSubtasks.length ? `${doneCnt}/${orgDraftSubtasks.length}` : '';
+  }
+  listEl.innerHTML = orgDraftSubtasks.map((s, idx) => `
+    <div class="org-modal-subtask-item">
+      <input type="checkbox" class="org-subtask-chk" ${s.done ? 'checked' : ''} onchange="orgToggleDraftSubtask(${idx}, this.checked)" />
+      <span class="${s.done ? 'done' : ''}">${esc(s.title)}</span>
+      <button type="button" class="org-subtask-del" onclick="orgRemoveDraftSubtask(${idx})" title="Usuń podzadanie">&times;</button>
+    </div>
+  `).join('');
+}
+
+function orgAddDraftSubtask() {
+  const inp = document.getElementById('orgNewSubtaskInput');
+  if (!inp) return;
+  const val = inp.value.trim();
+  if (!val) return;
+  orgDraftSubtasks.push({ id: uid('sub'), title: val, done: false });
+  inp.value = '';
+  orgRenderDraftSubtasks();
+  inp.focus();
+}
+
+function orgToggleDraftSubtask(idx, checked) {
+  if (orgDraftSubtasks[idx]) {
+    orgDraftSubtasks[idx].done = !!checked;
+    orgRenderDraftSubtasks();
+  }
+}
+
+function orgRemoveDraftSubtask(idx) {
+  orgDraftSubtasks.splice(idx, 1);
+  orgRenderDraftSubtasks();
+}
+
+function orgToggleSubtask(taskId, subtaskId, checked) {
+  const task = orgState.tasks.find(t => t.id === taskId);
+  if (!task || !Array.isArray(task.subtasks)) return;
+  const sub = task.subtasks.find(s => s.id === subtaskId);
+  if (!sub) return;
+  sub.done = !!checked;
+  orgPersist();
+  orgRender();
+}
+
 function orgOpenTaskModal(taskId = null, presetDate = null) {
   orgPopulateSelects();
   const delBtn = document.getElementById('orgDeleteTaskBtn');
   const previewWrap = document.getElementById('orgTaskPhotoPreviewWrap');
   const previewImg = document.getElementById('orgTaskPhotoPreview');
   document.getElementById('orgTaskPhotoInput').value = '';
+  const newSubInp = document.getElementById('orgNewSubtaskInput');
+  if (newSubInp) newSubInp.value = '';
 
   if (taskId) {
     const t = orgState.tasks.find(x => x.id === taskId);
@@ -4756,6 +4885,7 @@ function orgOpenTaskModal(taskId = null, presetDate = null) {
     document.getElementById('orgTaskPriority').value = t.priority;
     document.getElementById('orgTaskDate').value = t.date || '';
     document.getElementById('orgTaskTags').value = (t.tags || []).join(', ');
+    orgDraftSubtasks = Array.isArray(t.subtasks) ? t.subtasks.map(s => ({ ...s })) : [];
     orgTempPhotoData = t.photo || '';
     delBtn.style.display = 'inline-flex';
   } else {
@@ -4770,9 +4900,12 @@ function orgOpenTaskModal(taskId = null, presetDate = null) {
     document.getElementById('orgTaskPriority').value = 'medium';
     document.getElementById('orgTaskDate').value = presetDate || todayISO(0);
     document.getElementById('orgTaskTags').value = '';
+    orgDraftSubtasks = [];
     orgTempPhotoData = '';
     delBtn.style.display = 'none';
   }
+
+  orgRenderDraftSubtasks();
 
   if (orgTempPhotoData) {
     previewImg.src = orgTempPhotoData;
@@ -4817,6 +4950,11 @@ function orgSaveTask(e) {
   const id = document.getElementById('orgTaskId').value;
   const title = document.getElementById('orgTaskTitle').value.trim();
   if (!title) { showToast('Podaj tytuł zadania'); return; }
+  const pendingSubInp = document.getElementById('orgNewSubtaskInput');
+  if (pendingSubInp && pendingSubInp.value.trim()) {
+    orgDraftSubtasks.push({ id: uid('sub'), title: pendingSubInp.value.trim(), done: false });
+    pendingSubInp.value = '';
+  }
   const payload = {
     id: id || uid('task'),
     title,
@@ -4827,6 +4965,7 @@ function orgSaveTask(e) {
     priority: document.getElementById('orgTaskPriority').value,
     date: document.getElementById('orgTaskDate').value,
     tags: document.getElementById('orgTaskTags').value.split(',').map(s => s.trim()).filter(Boolean),
+    subtasks: orgDraftSubtasks.map(s => ({ ...s })),
     photo: orgTempPhotoData
   };
 
