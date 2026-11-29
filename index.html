@@ -616,6 +616,22 @@
   }
   .emoji-pick-btn.active { border-color: var(--accent); background: var(--accent-soft); }
 
+
+  /* === SKANER PARAGONÓW AI === */
+  .scan-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: 14px; margin-bottom: 12px;
+    background: var(--accent-soft); border: 1.5px dashed var(--accent);
+  }
+  .scan-status {
+    display: none; margin-bottom: 11px; padding: 9px 12px; border-radius: 12px;
+    font-size: 12.5px; font-weight: 700;
+    background: var(--glass-input); border: 1px solid var(--border);
+  }
+  .scan-status.show { display: block; }
+  .scan-status.ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(22,163,74,0.3); }
+  .scan-status.err { background: var(--danger-soft); color: var(--danger); border-color: rgba(220,38,38,0.3); }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1096,6 +1112,20 @@
       <button class="seg-btn" id="txTypeTr" onclick="setTxType('transfer')">Przesunięcie</button>
     </div>
 
+    <div id="txScanWrap">
+      <div class="scan-box">
+        <div style="min-width:0;">
+          <div style="font-size:13px;font-weight:800;color:var(--accent);">Skanuj paragon (AI)</div>
+          <div class="card-sub">Odczyta kwotę, datę, sklep i dobierze kategorię</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnTriggerScan" onclick="triggerReceiptScan()">Skanuj</button>
+          <input type="file" accept="image/*" id="txReceiptInput" style="display:none;" onchange="handleReceiptScan(event)" />
+        </div>
+      </div>
+      <div class="scan-status" id="txScanStatus"></div>
+    </div>
+
     <div class="field">
       <label>Kwota (PLN)</label>
       <div style="display:flex;gap:7px;">
@@ -1571,6 +1601,29 @@
   </div>
 </div>
 
+<!-- MODAL: KLUCZ API GEMINI DO SKANERA PARAGONÓW -->
+<div class="modal-bg" id="modalAiKey" onclick="bgClose(event,'modalAiKey')">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <div class="modal-title">Klucz API Gemini (Skaner paragonów)</div>
+      <button class="close-x" onclick="closeModal('modalAiKey')">&times;</button>
+    </div>
+    <div class="card-sub" style="margin-bottom:12px;font-size:12.5px;">
+      Klucz zapisuje się wyłącznie w Waszej prywatnej bazie Firebase i działa na obu telefonach. Darmowy klucz wygenerujesz na <strong>aistudio.google.com/apikey</strong>.
+    </div>
+    <div class="field">
+      <label>Twój klucz Gemini API</label>
+      <input type="password" id="aiKeyModalInput" class="input" placeholder="AIza..." autocomplete="off" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-danger" id="btnClearAiKeyModal" style="display:none;" onclick="clearGeminiApiKey(true)">Usuń</button>
+      <button type="button" class="btn btn-soft" onclick="closeModal('modalAiKey')">Anuluj</button>
+      <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveGeminiApiKeyFromModal()">Zapisz klucz</button>
+    </div>
+  </div>
+</div>
+
+
 
 <script>
 const STORAGE_KEY = 'pt_organizer_budget_v3';
@@ -1727,6 +1780,7 @@ function defaultState() {
     monthStartDay: 1,
     simMode: 1,
     chartThreshold: 0,
+    geminiApiKey: '',
     wallets: [
       { id: 'w1', name: 'Portfel Wspólny', profile: 'both', balance: 0, excludeFromTotal: false, excludeScope: 'sum' },
       { id: 'w2', name: 'Portfel PeTera', profile: 'peter', balance: 0, excludeFromTotal: false, excludeScope: 'sum' },
@@ -2903,6 +2957,7 @@ function openTxModal(editId = '') {
   if (state.wallets.length > 1) document.getElementById('txTrTo').selectedIndex = 1;
   document.getElementById('calcPad').style.display = 'none';
   document.getElementById('editTxId').value = editId;
+  setScanStatus('', '');
 
   if (editId) {
     const tx = state.transactions.find(t => t.id === editId);
@@ -2947,6 +3002,8 @@ function setTxType(t, preselectCatId = '') {
   document.getElementById('txStandardFields').style.display = isTr ? 'none' : 'block';
   document.getElementById('txMetaFields').style.display = isTr ? 'none' : 'block';
   document.getElementById('txTransferFields').style.display = isTr ? 'block' : 'none';
+  const scanWrap = document.getElementById('txScanWrap');
+  if (scanWrap) scanWrap.style.display = isTr ? 'none' : 'block';
   document.getElementById('txNoteLabel').textContent = isTr ? 'Opis przesunięcia' : 'Komentarz';
   if (!document.getElementById('editTxId').value) {
     document.getElementById('btnSaveTx').textContent = isTr ? 'Wykonaj przesunięcie' : 'Zapisz wpis';
@@ -4170,7 +4227,25 @@ function orgRenderAccount() {
         <button class="btn btn-danger" onclick="orgAskResetDemo()">Resetuj Zadania</button>
         <button class="btn btn-danger" onclick="askResetDemoData()">Resetuj Budżet</button>
       </div>
-      <p class="card-sub" style="margin-top:12px;">Wszystkie dane zapisują się automatycznie w pamięci przeglądarki. Istniejące dane z wcześniejszych wersji Organizera i Budżetu są zachowane bez utraty wpisów.</p>
+      <p class="card-sub" style="margin-top:12px;">Wszystkie dane zapisują się automatycznie w chmurze Firebase i w pamięci przeglądarki.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Skaner paragonów AI (Gemini)</div>
+          <div class="card-sub">Klucz API zapisuje się w Waszej prywatnej bazie Firebase i działa na obu telefonach</div>
+        </div>
+        <span class="badge ${state.geminiApiKey ? 'b-paid' : 'b-todo'}">${state.geminiApiKey ? 'Klucz zapisany' : 'Brak klucza'}</span>
+      </div>
+      <div class="field">
+        <label>Klucz API z Google AI Studio (aistudio.google.com/apikey)</label>
+        <input type="password" id="accountAiKeyInput" class="input" value="${esc(state.geminiApiKey || '')}" placeholder="Wklej klucz zaczynający się od AIza..." autocomplete="off" />
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-primary btn-sm" onclick="saveGeminiApiKeyFromAccount()">Zapisz klucz API</button>
+        ${state.geminiApiKey ? `<button class="btn btn-danger btn-sm" onclick="clearGeminiApiKey(false)">Usuń klucz</button>` : ''}
+      </div>
     </section>`;
 }
 
@@ -4513,6 +4588,241 @@ function renderAll() {
 document.getElementById('customFrom').value = monthDateISO(-1, 1);
 document.getElementById('customTo').value = monthDateISO(1, 28);
 renderAll();
+
+/* =====================================================================
+   SKANER PARAGONÓW AI (GEMINI API)
+   ===================================================================== */
+const GEMINI_SCAN_MODELS = ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+let pendingScanAfterKey = false;
+
+function setScanStatus(mode, text) {
+  const el = document.getElementById('txScanStatus');
+  if (!el) return;
+  if (!text) {
+    el.className = 'scan-status';
+    el.textContent = '';
+    return;
+  }
+  el.className = 'scan-status show' + (mode ? ' ' + mode : '');
+  el.textContent = text;
+}
+
+function openAiKeyModal(continueToScan = false) {
+  pendingScanAfterKey = continueToScan;
+  document.getElementById('aiKeyModalInput').value = state.geminiApiKey || '';
+  document.getElementById('btnClearAiKeyModal').style.display = state.geminiApiKey ? 'inline-flex' : 'none';
+  openModal('modalAiKey');
+}
+
+function saveGeminiApiKeyFromModal() {
+  const key = (document.getElementById('aiKeyModalInput').value || '').trim();
+  if (!key || key.length < 15) {
+    showToast('Wklej poprawny klucz API Gemini');
+    return;
+  }
+  state.geminiApiKey = key;
+  saveState();
+  closeModal('modalAiKey');
+  renderAll();
+  showToast('Klucz API zapisany w chmurze');
+  if (pendingScanAfterKey) {
+    pendingScanAfterKey = false;
+    const inp = document.getElementById('txReceiptInput');
+    if (inp) inp.click();
+  }
+}
+
+function saveGeminiApiKeyFromAccount() {
+  const inp = document.getElementById('accountAiKeyInput');
+  const key = (inp ? inp.value : '').trim();
+  if (!key || key.length < 15) {
+    showToast('Wklej poprawny klucz API Gemini');
+    return;
+  }
+  state.geminiApiKey = key;
+  saveState();
+  renderAll();
+  showToast('Klucz API zapisany i zsynchronizowany');
+}
+
+function clearGeminiApiKey(fromModal) {
+  state.geminiApiKey = '';
+  saveState();
+  if (fromModal) closeModal('modalAiKey');
+  renderAll();
+  showToast('Klucz API został usunięty');
+}
+
+function triggerReceiptScan() {
+  if (!state.geminiApiKey || !state.geminiApiKey.trim()) {
+    openAiKeyModal(true);
+    return;
+  }
+  const inp = document.getElementById('txReceiptInput');
+  if (inp) {
+    inp.value = '';
+    inp.click();
+  }
+}
+
+function compressReceiptImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Nie udało się odczytać zdjęcia'));
+    reader.onload = ev => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Nieprawidłowy format obrazu'));
+      img.onload = () => {
+        const maxDim = 1280;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        resolve(dataUrl.split(',')[1]);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function callGeminiReceiptApi(apiKey, base64Jpeg, promptText) {
+  const body = {
+    contents: [{
+      parts: [
+        { text: promptText },
+        { inline_data: { mime_type: 'image/jpeg', data: base64Jpeg } }
+      ]
+    }],
+    generationConfig: {
+      responseMimeType: 'application/json'
+    }
+  };
+
+  let lastErr = null;
+  for (const model of GEMINI_SCAN_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (resp.status === 404) {
+      lastErr = new Error(`Model ${model} niedostępny`);
+      continue;
+    }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const apiMsg = data?.error?.message || `Błąd API (${resp.status})`;
+      const err = new Error(apiMsg);
+      err.status = resp.status;
+      throw err;
+    }
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!rawText) throw new Error('Pusta odpowiedź z AI');
+    return rawText;
+  }
+  throw lastErr || new Error('Nie znaleziono dostępnego modelu Gemini');
+}
+
+async function handleReceiptScan(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+
+  const apiKey = (state.geminiApiKey || '').trim();
+  if (!apiKey) {
+    openAiKeyModal(true);
+    return;
+  }
+
+  const btn = document.getElementById('btnTriggerScan');
+  if (btn) { btn.disabled = true; btn.textContent = 'Skanuję...'; }
+  setScanStatus('', 'Przygotowuję zdjęcie paragonu...');
+
+  try {
+    const base64 = await compressReceiptImage(file);
+    setScanStatus('', 'Odczytuję paragon przez Gemini AI...');
+
+    const activeType = ui.txType === 'income' ? 'income' : 'expense';
+    const cats = state.categories.filter(c => c.type === activeType);
+    const catListText = cats.map(c => `- id: "${c.id}", nazwa: "${c.name}"`).join('\n');
+
+    const prompt = `Jesteś asystentem budżetu domowego. Odczytaj dane z załączonego paragonu lub rachunku i zwróć WYŁĄCZNIE poprawny obiekt JSON bez żadnego dodatkowego tekstu ani znaczników markdown.
+Dostępne kategorie (wybierz dokładnie jedno pasujące id z tej listy):
+${catListText}
+
+Wymagany format JSON:
+{
+  "amount": liczba (końcowa kwota do zapłaty / SUMA PLN jako liczba z kropką, np. 84.50, jeśli nieczytelne wpisz null),
+  "date": "YYYY-MM-DD" (data zakupu z paragonu, jeśli brak lub nieczytelna wpisz null),
+  "title": "krótka nazwa sklepu lub sprzedawcy, np. Biedronka, Orlen, Apteka",
+  "catId": "najlepiej dopasowane id kategorii z powyższej listy",
+  "note": "bardzo krótka lista 2-4 głównych produktów lub usług z paragonu, maks 70 znaków"
+}`;
+
+    const rawText = await callGeminiReceiptApi(apiKey, base64, prompt);
+    const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+
+    let filled = [];
+    if (typeof parsed.amount === 'number' && isFinite(parsed.amount) && parsed.amount > 0) {
+      document.getElementById('txAmount').value = Number(parsed.amount.toFixed(2));
+      filled.push('kwota');
+    } else if (typeof parsed.amount === 'string') {
+      const n = parseFloat(parsed.amount.replace(',', '.'));
+      if (isFinite(n) && n > 0) {
+        document.getElementById('txAmount').value = Number(n.toFixed(2));
+        filled.push('kwota');
+      }
+    }
+
+    if (typeof parsed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date.trim())) {
+      document.getElementById('txDate').value = parsed.date.trim();
+      filled.push('data');
+    }
+
+    if (typeof parsed.title === 'string' && parsed.title.trim()) {
+      document.getElementById('txTitle').value = parsed.title.trim();
+      filled.push('sklep');
+    }
+
+    if (typeof parsed.catId === 'string' && cats.some(c => c.id === parsed.catId)) {
+      ui.txCatId = parsed.catId;
+      renderTxCatGrid();
+      filled.push('kategoria');
+    }
+
+    if (typeof parsed.note === 'string' && parsed.note.trim()) {
+      document.getElementById('txNote').value = parsed.note.trim();
+    }
+
+    if (filled.length) {
+      setScanStatus('ok', `Odczytano paragon (${filled.join(', ')}) - sprawdź dane i kliknij Zapisz wpis`);
+      showToast('Paragon odczytany');
+    } else {
+      setScanStatus('err', 'Nie udało się odczytać kwoty ani daty z tego zdjęcia. Spróbuj zrobić wyraźniejsze zdjęcie.');
+    }
+  } catch (err) {
+    console.error('Receipt scan error:', err);
+    let msg = 'Błąd odczytu paragonu. Spróbuj ponownie.';
+    if (err && (err.status === 400 || err.status === 403)) {
+      msg = 'Nieprawidłowy klucz API Gemini. Popraw go w zakładce Konto.';
+    } else if (err && err.status === 429) {
+      msg = 'Chwilowy limit zapytań API. Odczekaj chwilę i spróbuj ponownie.';
+    } else if (err && err.message) {
+      msg = 'Błąd skanera: ' + err.message;
+    }
+    setScanStatus('err', msg);
+    showToast('Nie udało się zeskanować paragonu');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Skanuj'; }
+  }
+}
+
 /* =====================================================================
    FIREBASE AUTH + CLOUD FIRESTORE (SYNCHRONIZACJA NA ŻYWO)
    ===================================================================== */
@@ -4696,4 +5006,4 @@ function fbOpenAccountMenu() {
 
 </script>
 </body>
-</html>
+  </html>
