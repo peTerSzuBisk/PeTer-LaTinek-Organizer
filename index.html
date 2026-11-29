@@ -901,6 +901,62 @@
     background: var(--warn-soft); color: var(--warn);
   }
 
+
+  /* === MODUŁ AUTO - ETAP 3: INNE KOSZTY, PRZYCHODY, CYKLICZNOŚĆ I PRZYPOMNIENIA === */
+  .auto-cost-card {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 11px;
+    padding: 12px 13px; border-radius: var(--radius-sm);
+    background: var(--glass-input); border: 1px solid var(--border);
+    cursor: pointer; transition: border-color 0.15s, transform 0.12s;
+  }
+  .auto-cost-card:hover { border-color: var(--accent); }
+  .auto-cost-card:active { transform: scale(0.99); }
+  .auto-cost-ico {
+    width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+    background: var(--info-soft); color: var(--info);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .auto-cost-ico.income { background: var(--ok-soft); color: var(--ok); }
+  .auto-cost-ico svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .auto-rem-card {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    padding: 11px 12px; border-radius: var(--radius-sm);
+    background: var(--glass-input); border: 1px solid var(--border);
+    cursor: pointer; transition: border-color 0.15s;
+  }
+  .auto-rem-card:hover { border-color: var(--accent); }
+  .auto-rem-card.urgent {
+    background: var(--danger-soft);
+    border-color: rgba(220, 38, 38, 0.45);
+  }
+  .auto-rem-card.soon {
+    background: var(--warn-soft);
+    border-color: rgba(217, 119, 6, 0.4);
+  }
+  .auto-rem-card.done { opacity: 0.6; }
+  .auto-tpl-chips {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+  }
+
+
+  /* === MODUŁ AUTO - ROZBICIA MIESIĘCZNE, FILTRY CZASU I IMPORT DO ZADAŃ === */
+  .auto-period-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+  }
+  .auto-month-breakdown {
+    display: flex; flex-direction: column; gap: 7px; margin-top: 10px;
+  }
+  .auto-month-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 11px; border-radius: 12px;
+    background: var(--glass); border: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .auto-month-row strong.title { font-weight: 800; color: var(--text); }
+  .auto-month-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -2228,6 +2284,238 @@
         <button type="button" id="autoDeleteFuelBtn" class="btn btn-danger" style="display:none;" onclick="autoAskDeleteCurrentFuel()">Usuń</button>
         <button type="button" class="btn btn-soft" onclick="closeModal('autoFuelModal')">Anuluj</button>
         <button type="submit" class="btn btn-primary" style="flex:1;">Zapisz tankowanie</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: WYBÓR AKCJI PO KLIKNIĘCIU + W AUTO -->
+<div class="modal-bg" id="autoActionChoiceModal" onclick="bgClose(event,'autoActionChoiceModal')">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <div class="modal-title">Dodaj w module Auto</div>
+      <button class="close-x" onclick="closeModal('autoActionChoiceModal')">&times;</button>
+    </div>
+    <div class="item-list">
+      <div class="list-row clickable" onclick="closeModal('autoActionChoiceModal'); autoOpenFuelModal();">
+        <div class="list-main">
+          <div class="auto-fuel-ico"><svg viewBox="0 0 24 24"><path d="M4 20V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v15"/><path d="M3 20h13"/><path d="M7 7h5v4H7z"/><path d="M15 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0v-6l-2-2"/></svg></div>
+          <div class="list-info">
+            <div class="list-title">Tankowanie</div>
+            <div class="card-sub">Licznik, litry, cena/l, stacja i spalanie</div>
+          </div>
+        </div>
+        <span class="badge b-paid">+</span>
+      </div>
+      <div class="list-row clickable" onclick="closeModal('autoActionChoiceModal'); autoOpenCostModal();">
+        <div class="list-main">
+          <div class="auto-cost-ico"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 1.5-3.5z"/></svg></div>
+          <div class="list-info">
+            <div class="list-title">Koszt / Przychód auta</div>
+            <div class="card-sub">Serwis, Przegląd, Ubezpieczenie, Tuning, Winiety, Parking...</div>
+          </div>
+        </div>
+        <span class="badge b-transfer">+</span>
+      </div>
+      <div class="list-row clickable" onclick="closeModal('autoActionChoiceModal'); autoOpenReminderModal();">
+        <div class="list-main">
+          <div class="auto-fuel-ico" style="background:var(--warn-soft);color:var(--warn);"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg></div>
+          <div class="list-info">
+            <div class="list-title">Przypomnienie</div>
+            <div class="card-sub">Termin (np. przegląd, OC) lub przebieg w km</div>
+          </div>
+        </div>
+        <span class="badge b-todo">+</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: INNY KOSZT / PRZYCHÓD AUTA (MODUŁ AUTO - ETAP 3) -->
+<div class="modal-bg" id="autoCostModal" onclick="bgClose(event,'autoCostModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="autoCostModalTitle">Dodaj koszt</div>
+      <button class="close-x" onclick="closeModal('autoCostModal')">&times;</button>
+    </div>
+    <form onsubmit="autoSaveCostLog(event)">
+      <input type="hidden" id="autoCostId" />
+      <div class="field">
+        <label>Pojazd</label>
+        <select class="input" id="autoCostVehId" onchange="autoOnCostVehChange()"></select>
+      </div>
+      <div id="autoCostTemplatesBox" style="display:none;">
+        <div class="card-sub" style="font-weight:700;margin-bottom:5px;">Szybkie szablony:</div>
+        <div class="auto-tpl-chips" id="autoCostTemplatesList"></div>
+      </div>
+      <div class="field">
+        <label>Kategoria</label>
+        <select class="input" id="autoCostCategory">
+          <option value="Serwis">Serwis</option>
+          <option value="Przegląd i obsługa">Przegląd i obsługa</option>
+          <option value="Ubezpieczenie">Ubezpieczenie</option>
+          <option value="Rejestracja i dokumenty">Rejestracja i dokumenty</option>
+          <option value="Parking">Parking</option>
+          <option value="Myjnia i kosmetyka">Myjnia i kosmetyka</option>
+          <option value="Opłaty drogowe i winiety">Opłaty drogowe i winiety</option>
+          <option value="Mandaty i opłaty">Mandaty i opłaty</option>
+          <option value="Tuning i dodatki">Tuning i dodatki</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Tytuł</label>
+        <input type="text" class="input" id="autoCostTitle" required placeholder="np. Wymiana oleju i filtrów, Polisa OC" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Koszt (PLN)</label>
+          <input type="number" step="0.01" min="0" class="input num" id="autoCostAmount" required placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;justify-content:space-between;">
+            <span>Licznik (km, opcj.)</span>
+            <span id="autoCostLastOdoHint" class="num" style="color:var(--accent);"></span>
+          </label>
+          <input type="number" step="1" min="0" class="input num" id="autoCostOdometer" placeholder="opcjonalnie" />
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Data</label>
+          <input type="date" class="input" id="autoCostDate" required />
+        </div>
+        <div class="field">
+          <label>Czas</label>
+          <input type="time" class="input" id="autoCostTime" />
+        </div>
+      </div>
+
+      <div class="list-row" style="margin-bottom:8px;">
+        <div>
+          <div class="list-title">Koszt negatywny (przychód)</div>
+          <div class="card-sub">Np. zwrot z ubezpieczenia, sprzedaż części</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoCostIsIncome"><span class="slider"></span></label>
+      </div>
+
+      <div class="field">
+        <label>Uwagi (opcjonalnie)</label>
+        <input type="text" class="input" id="autoCostNote" placeholder="Warsztat, numer faktury, szczegóły..." />
+      </div>
+
+      <div id="autoCostRecurSection">
+        <div class="row-2">
+          <div class="field">
+            <label>Cykliczność</label>
+            <select class="input" id="autoCostRecur" onchange="autoOnCostRecurChange()">
+              <option value="none">Koszt jednorazowy</option>
+              <option value="monthly">Co miesiąc</option>
+              <option value="quarterly">Co kwartał</option>
+              <option value="yearly">Co rok</option>
+            </select>
+          </div>
+          <div class="field" id="autoCostRecurCountBox" style="display:none;">
+            <label>Ile powtórzeń wygenerować</label>
+            <input type="number" min="2" max="36" value="12" class="input num" id="autoCostRecurCount" />
+          </div>
+        </div>
+      </div>
+
+      <div class="list-row" style="margin-bottom:10px;">
+        <div>
+          <div class="list-title">Zapisz jako szablon</div>
+          <div class="card-sub">Pozwoli szybko dodawać ten koszt jednym kliknięciem</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoCostSaveTemplate"><span class="slider"></span></label>
+      </div>
+
+      <div class="field">
+        <label>Zdjęcie faktury / paragonu (opcjonalnie)</label>
+        <div id="autoCostPhotoPreviewWrap" style="margin-bottom:8px;display:none;">
+          <img id="autoCostPhotoPreview" class="auto-photo-preview" alt="Zdjęcie kosztu" />
+          <button type="button" class="btn btn-sm btn-danger" style="margin-top:6px;" onclick="autoClearCostPhoto()">Usuń zdjęcie</button>
+        </div>
+        <input type="file" accept="image/*" class="input" id="autoCostPhotoInput" onchange="autoHandleCostPhoto(event)" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="autoDeleteCostBtn" class="btn btn-danger" style="display:none;" onclick="autoAskDeleteCurrentCost()">Usuń</button>
+        <button type="button" class="btn btn-soft" onclick="closeModal('autoCostModal')">Anuluj</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;">Zapisz koszt</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: PRZYPOMNIENIE SERWISOWE / TERMINOWE (MODUŁ AUTO - ETAP 3) -->
+<div class="modal-bg" id="autoReminderModal" onclick="bgClose(event,'autoReminderModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="autoRemModalTitle">Nowe przypomnienie</div>
+      <button class="close-x" onclick="closeModal('autoReminderModal')">&times;</button>
+    </div>
+    <form onsubmit="autoSaveReminder(event)">
+      <input type="hidden" id="autoRemId" />
+      <div class="field">
+        <label>Pojazd</label>
+        <select class="input" id="autoRemVehId" onchange="autoOnRemVehChange()"></select>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Tytuł przypomnienia</label>
+          <input type="text" class="input" id="autoRemTitle" required placeholder="np. Przegląd techniczny, Wymiana oleju" />
+        </div>
+        <div class="field">
+          <label>Kategoria</label>
+          <select class="input" id="autoRemCategory">
+            <option value="Serwis">Serwis</option>
+            <option value="Przegląd i obsługa">Przegląd i obsługa</option>
+            <option value="Ubezpieczenie">Ubezpieczenie</option>
+            <option value="Rejestracja i dokumenty">Rejestracja i dokumenty</option>
+            <option value="Opłaty drogowe i winiety">Opłaty drogowe i winiety</option>
+            <option value="Tuning i dodatki">Tuning i dodatki</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Data terminu (opcjonalnie)</label>
+          <input type="date" class="input" id="autoRemDueDate" />
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;justify-content:space-between;">
+            <span>Docelowy licznik (km)</span>
+            <span id="autoRemCurOdoHint" class="num" style="color:var(--accent);"></span>
+          </label>
+          <input type="number" step="1" min="0" class="input num" id="autoRemDueOdometer" placeholder="np. 120000" />
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Ostrzegaj na (dni przed)</label>
+          <input type="number" min="1" max="180" value="14" class="input num" id="autoRemWarnDays" />
+        </div>
+        <div class="field">
+          <label>Ostrzegaj na (km przed)</label>
+          <input type="number" min="50" max="10000" value="500" class="input num" id="autoRemWarnKm" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Notatka (opcjonalnie)</label>
+        <input type="text" class="input" id="autoRemNote" placeholder="np. Olej 0W-30 + filtr Mann" />
+      </div>
+      <div class="list-row" style="margin-bottom:12px;">
+        <div>
+          <div class="list-title">Oznacz jako wykonane</div>
+          <div class="card-sub">Wyłącza czerwony alert przypomnienia</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoRemDone"><span class="slider"></span></label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="autoDeleteRemBtn" class="btn btn-danger" style="display:none;" onclick="autoAskDeleteCurrentReminder()">Usuń</button>
+        <button type="button" class="btn btn-soft" onclick="closeModal('autoReminderModal')">Anuluj</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;">Zapisz przypomnienie</button>
       </div>
     </form>
   </div>
@@ -5592,7 +5880,7 @@ function renderAll() {
   document.getElementById('navOrganizer').style.display = mod === 'organizer' ? 'grid' : 'none';
   document.getElementById('navBudget').style.display = isBud ? 'grid' : 'none';
   document.getElementById('navAuto').style.display = isAuto ? 'grid' : 'none';
-  document.getElementById('mainFab').title = isBud ? 'Dodaj wpis lub przesunięcie' : (isAuto ? (autoState.activeTab === 'garage' ? 'Dodaj pojazd' : 'Dodaj tankowanie') : 'Dodaj zadanie');
+  document.getElementById('mainFab').title = isBud ? 'Dodaj wpis lub przesunięcie' : (isAuto ? (autoState.activeTab === 'garage' ? 'Dodaj pojazd' : 'Dodaj tankowanie, koszt lub przypomnienie') : 'Dodaj zadanie');
 
   document.querySelectorAll('#navOrganizer .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.orgtab === orgState.activeTab));
   document.querySelectorAll('#navAuto .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.autotab === autoState.activeTab));
@@ -5671,8 +5959,13 @@ function autoDefaultState() {
         photo: ''
       }
     ],
+    timelineFilter: 'all',
+    periodFilter: 'all',
+    customFrom: '',
+    customTo: '',
     fuelLogs: [],
     costLogs: [],
+    costTemplates: [],
     reminders: []
   };
 }
@@ -5737,7 +6030,207 @@ function autoSelectVehicle(vehId) {
 
 function autoHandleFabClick() {
   if (autoState.activeTab === 'garage') autoOpenVehicleModal();
-  else autoOpenFuelModal();
+  else openModal('autoActionChoiceModal');
+}
+
+const AUTO_COST_CAT_META = {
+  'Serwis': { label: 'Serwis', icon: 'wrench', color: '#2563eb' },
+  'Przegląd i obsługa': { label: 'Przegląd i obsługa', icon: 'wrench', color: '#0f766e' },
+  'Ubezpieczenie': { label: 'Ubezpieczenie', icon: 'safe', color: '#822045' },
+  'Rejestracja i dokumenty': { label: 'Rejestracja i dokumenty', icon: 'briefcase', color: '#4f46e5' },
+  'Parking': { label: 'Parking', icon: 'car', color: '#0284c7' },
+  'Myjnia i kosmetyka': { label: 'Myjnia i kosmetyka', icon: 'drop', color: '#0891b2' },
+  'Opłaty drogowe i winiety': { label: 'Opłaty drogowe i winiety', icon: 'ticket', color: '#d97706' },
+  'Mandaty i opłaty': { label: 'Mandaty i opłaty', icon: 'bell', color: '#dc2626' },
+  'Tuning i dodatki': { label: 'Tuning i dodatki', icon: 'spark', color: '#7c3aed' },
+  // Tłumaczenia wsteczne dla starszych wpisów
+  'Service': { label: 'Serwis', icon: 'wrench', color: '#2563eb' },
+  'Wartung': { label: 'Przegląd i obsługa', icon: 'wrench', color: '#0f766e' },
+  'Versicherung': { label: 'Ubezpieczenie', icon: 'safe', color: '#822045' },
+  'Anmeldung': { label: 'Rejestracja i dokumenty', icon: 'briefcase', color: '#4f46e5' },
+  'Parken': { label: 'Parking', icon: 'car', color: '#0284c7' },
+  'Fahrzeugwäsche': { label: 'Myjnia i kosmetyka', icon: 'drop', color: '#0891b2' },
+  'Maut': { label: 'Opłaty drogowe i winiety', icon: 'ticket', color: '#d97706' },
+  'Strafzettel/Gebühren': { label: 'Mandaty i opłaty', icon: 'bell', color: '#dc2626' },
+  'Tuning': { label: 'Tuning i dodatki', icon: 'spark', color: '#7c3aed' }
+};
+
+function autoNormalizeCatName(rawCat) {
+  const m = AUTO_COST_CAT_META[rawCat];
+  return m ? m.label : (rawCat || 'Serwis');
+}
+
+function autoGetPeriodBounds(pf) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  if (pf === 'prev_month') {
+    const start = new Date(y, m - 1, 1);
+    const end = new Date(y, m, 0);
+    return { from: toISO(start), to: toISO(end), label: 'Poprzedni miesiąc' };
+  }
+  if (pf === 'cur_month') {
+    const start = new Date(y, m, 1);
+    const end = new Date(y, m + 1, 0);
+    return { from: toISO(start), to: toISO(end), label: 'Bieżący miesiąc' };
+  }
+  if (pf === 'quarter') {
+    const qStartM = Math.floor(m / 3) * 3;
+    const start = new Date(y, qStartM, 1);
+    const end = new Date(y, qStartM + 3, 0);
+    return { from: toISO(start), to: toISO(end), label: 'Kwartał' };
+  }
+  if (pf === 'year') {
+    const start = new Date(y, 0, 1);
+    const end = new Date(y, 11, 31);
+    return { from: toISO(start), to: toISO(end), label: `Rok ${y}` };
+  }
+  if (pf === 'custom') {
+    const f = autoState.customFrom || `${y}-${String(m + 1).padStart(2, '0')}-01`;
+    const t = autoState.customTo || todayISO(0);
+    return { from: f, to: t, label: `${fmtDatePL(f)} - ${fmtDatePL(t)}` };
+  }
+  return { from: '', to: '', label: 'Cały okres' };
+}
+
+function autoDateInFilter(isoDate) {
+  const pf = autoState.periodFilter || 'all';
+  if (pf === 'all') return true;
+  if (!isoDate) return false;
+  const b = autoGetPeriodBounds(pf);
+  if (b.from && isoDate < b.from) return false;
+  if (b.to && isoDate > b.to) return false;
+  return true;
+}
+
+function autoBuildMonthlyBreakdown(fuelList, costList) {
+  const monthNames = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
+  const map = {};
+
+  fuelList.forEach(item => {
+    const ym = (item.date || '').slice(0, 7);
+    if (!ym) return;
+    if (!map[ym]) map[ym] = { ym, fuel: 0, other: 0, liters: 0, count: 0 };
+    map[ym].fuel += Number(item.totalCost || 0);
+    map[ym].liters += Number(item.liters || 0);
+    map[ym].count += 1;
+  });
+
+  costList.forEach(item => {
+    const ym = (item.date || '').slice(0, 7);
+    if (!ym) return;
+    if (!map[ym]) map[ym] = { ym, fuel: 0, other: 0, liters: 0, count: 0 };
+    const signed = (item.isIncome ? -1 : 1) * Number(item.amount || 0);
+    map[ym].other += signed;
+    map[ym].count += 1;
+  });
+
+  return Object.keys(map)
+    .sort((a, b) => b.localeCompare(a))
+    .map(ym => {
+      const [yy, mm] = ym.split('-').map(Number);
+      const title = `${monthNames[(mm || 1) - 1]} ${yy}`;
+      const row = map[ym];
+      return {
+        ...row,
+        title,
+        total: row.fuel + row.other
+      };
+    });
+}
+
+function autoImportReminderToTasks(remId) {
+  const r = (autoState.reminders || []).find(x => x.id === remId);
+  if (!r) return;
+  const v = autoState.vehicles.find(x => x.id === r.vehicleId) || autoGetActiveVehicle();
+  const catLabel = autoNormalizeCatName(r.category);
+  const odoInfo = r.dueOdometer ? `Przy liczniku: ${autoFmtOdo(r.dueOdometer, v ? v.distUnit : 'km')}` : '';
+  const extraDesc = [r.note, odoInfo, v ? `Pojazd: ${v.name}` : ''].filter(Boolean).join(' · ');
+
+  const defaultProj = (orgState.projects || []).find(p => p.id === 'p3') || (orgState.projects || [])[0];
+  const targetUser = (v && (v.owner === 'latinek' || v.owner === 'peter' || v.owner === 'both')) ? v.owner : 'both';
+
+  const newTask = {
+    id: uid('task'),
+    title: `${v ? v.name + ': ' : ''}${r.title}`,
+    desc: extraDesc,
+    user: targetUser,
+    project: defaultProj ? defaultProj.id : '',
+    status: 'open',
+    priority: r.level === 'urgent' ? 'high' : 'medium',
+    date: r.dueDate || todayISO(7),
+    timeFrom: '',
+    timeTo: '',
+    tags: ['auto', catLabel.toLowerCase()],
+    subtasks: [],
+    photo: ''
+  };
+
+  orgState.tasks.unshift(newTask);
+  r.importedToTaskId = newTask.id;
+  orgPersist();
+  autoPersist();
+  showToast('Zaimportowano przypomnienie do Zadań');
+  autoRender();
+}
+
+function autoGetVehicleCostSummary(vehId) {
+  const logs = (autoState.costLogs || []).filter(c => c.vehicleId === vehId);
+  const now = new Date();
+  const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevMDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevYM = `${prevMDate.getFullYear()}-${String(prevMDate.getMonth() + 1).padStart(2, '0')}`;
+
+  const signedVal = c => (c.isIncome ? -1 : 1) * Number(c.amount || 0);
+  const curMonthOtherCost = logs.filter(c => (c.date || '').startsWith(curYM)).reduce((s, c) => s + signedVal(c), 0);
+  const prevMonthOtherCost = logs.filter(c => (c.date || '').startsWith(prevYM)).reduce((s, c) => s + signedVal(c), 0);
+  const totalOtherNet = logs.reduce((s, c) => s + signedVal(c), 0);
+
+  return {
+    logs,
+    curMonthOtherCost,
+    prevMonthOtherCost,
+    totalOtherNet
+  };
+}
+
+function autoEvaluateReminders(v) {
+  if (!v) return [];
+  const list = (autoState.reminders || []).filter(r => r.vehicleId === v.id);
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const curOdo = Number(v.odometer || 0);
+
+  return list.map(r => {
+    let daysLeft = null;
+    if (r.dueDate && r.dueDate.includes('-')) {
+      const [yy, mm, dd] = r.dueDate.split('-').map(Number);
+      const dueMid = new Date(yy, mm - 1, dd);
+      daysLeft = Math.round((dueMid - todayMid) / 86400000);
+    }
+    let kmLeft = null;
+    if (r.dueOdometer && Number(r.dueOdometer) > 0) {
+      kmLeft = Number(r.dueOdometer) - curOdo;
+    }
+
+    const warnDays = Number(r.warnDays) || 14;
+    const warnKm = Number(r.warnKm) || 500;
+    let level = 'ok';
+    if (r.done) {
+      level = 'done';
+    } else if ((daysLeft !== null && daysLeft <= 0) || (kmLeft !== null && kmLeft <= 0)) {
+      level = 'urgent';
+    } else if ((daysLeft !== null && daysLeft <= warnDays) || (kmLeft !== null && kmLeft <= warnKm)) {
+      level = 'urgent';
+    } else if ((daysLeft !== null && daysLeft <= warnDays * 2) || (kmLeft !== null && kmLeft <= warnKm * 2)) {
+      level = 'soon';
+    }
+    return { ...r, daysLeft, kmLeft, level };
+  }).sort((a, b) => {
+    const order = { urgent: 0, soon: 1, ok: 2, done: 3 };
+    if (order[a.level] !== order[b.level]) return order[a.level] - order[b.level];
+    return (a.dueDate || '9999-99-99').localeCompare(b.dueDate || '9999-99-99');
+  });
 }
 
 function autoGetVehicleFuelStats(vehId) {
@@ -5858,6 +6351,59 @@ function autoVehicleSelectorBarHTML(v) {
     </div>`;
 }
 
+function autoReminderCardHTML(r, v) {
+  const meta = AUTO_COST_CAT_META[r.category] || { label: r.category || 'Service', icon: 'bell', color: '#d97706' };
+  const parts = [];
+  if (r.dueDate) {
+    const dStr = fmtDatePL(r.dueDate);
+    if (r.daysLeft !== null && !r.done) {
+      if (r.daysLeft < 0) parts.push(`${dStr} (${Math.abs(r.daysLeft)} dni po terminie)`);
+      else if (r.daysLeft === 0) parts.push(`${dStr} (dzisiaj)`);
+      else parts.push(`${dStr} (za ${r.daysLeft} dni)`);
+    } else {
+      parts.push(dStr);
+    }
+  }
+  if (r.dueOdometer && Number(r.dueOdometer) > 0) {
+    const odoStr = autoFmtOdo(r.dueOdometer, v.distUnit || 'km');
+    if (r.kmLeft !== null && !r.done) {
+      if (r.kmLeft <= 0) parts.push(`${odoStr} (przekroczono o ${Math.abs(r.kmLeft)} km)`);
+      else parts.push(`${odoStr} (za ${r.kmLeft.toLocaleString('pl-PL')} km)`);
+    } else {
+      parts.push(odoStr);
+    }
+  }
+  const badgeHtml = r.done
+    ? '<span class="badge b-paid">Wykonane</span>'
+    : (r.level === 'urgent'
+      ? '<span class="badge org-badge-overdue">Pilne</span>'
+      : (r.level === 'soon' ? '<span class="badge b-todo">Wkrótce</span>' : '<span class="badge b-transfer">Aktywne</span>'));
+
+  return `
+    <div class="auto-rem-card ${r.level}" onclick="autoOpenReminderModal('${r.id}')">
+      <div class="list-main">
+        <div class="auto-fuel-ico" style="background:${r.level === 'urgent' ? 'var(--danger-soft)' : 'var(--warn-soft)'};color:${r.level === 'urgent' ? 'var(--danger)' : 'var(--warn)'};">
+          <svg viewBox="0 0 24 24">${SVG_ICONS[meta.icon] || SVG_ICONS.bell}</svg>
+        </div>
+        <div class="list-info">
+          <div class="list-title" style="${r.done ? 'text-decoration:line-through;' : ''}">${esc(r.title)}</div>
+          <div class="list-meta">
+            <span class="tag-pill">${esc(r.category || 'Service')}</span>
+            <span>${esc(parts.join(' · ') || 'Bez terminu')}</span>
+          </div>
+          ${r.note ? `<div class="card-sub" style="margin-top:2px;">${esc(r.note)}</div>` : ''}
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;" onclick="event.stopPropagation()">
+        ${badgeHtml}
+        ${r.importedToTaskId
+          ? `<span class="badge b-paid">W Zadaniach</span>`
+          : `<button type="button" class="btn btn-soft btn-sm" onclick="autoImportReminderToTasks('${r.id}')" title="Utwórz zadanie w module Zadania">&rarr; Zadania</button>`}
+        ${!r.done ? `<button type="button" class="btn-quick-done" onclick="autoMarkReminderDone('${r.id}')">✓ Gotowe</button>` : ''}
+      </div>
+    </div>`;
+}
+
 function autoRenderHome(v) {
   if (!v) {
     return `
@@ -5870,14 +6416,51 @@ function autoRenderHome(v) {
   const fuelBadge = v.dualTank ? `${v.fuelType} + ${v.fuelType2}` : v.fuelType;
   const ownerLabel = getProfileObj(v.owner || 'both').short;
   const st = autoGetVehicleFuelStats(v.id);
+  const cst = autoGetVehicleCostSummary(v.id);
+  const rems = autoEvaluateReminders(v);
+  const activeRems = rems.filter(r => !r.done);
+  const monthlyRows = autoBuildMonthlyBreakdown(st.logsAsc, cst.logs);
+
   const avgStr = st.avgCons !== null ? st.avgCons.toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
   const lastStr = st.lastCons !== null ? st.lastCons.toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
   const lastPriceHtml = st.lastLog
     ? `<div style="text-align:right;"><strong class="num">${st.lastLog.pricePerL.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} zł/${esc(v.fuelUnit || 'l')}</strong><div class="card-sub">${fmtDatePL(st.lastLog.date)} · ${autoDaysAgoLabel(st.lastLog.date)}</div></div>`
     : `<strong class="num text-muted">Brak wpisów</strong>`;
 
+  const remCardHtml = `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Przypomnienia</div>
+          <div class="card-sub">${activeRems.length ? `${activeRems.length} aktywnych · możesz wysłać od razu do Zadań` : 'Brak zaległych terminów'}</div>
+        </div>
+        <button class="btn btn-soft btn-sm" onclick="autoOpenReminderModal()">+ Przypomnienie</button>
+      </div>
+      <div class="item-list">
+        ${activeRems.length
+          ? activeRems.slice(0, 4).map(r => autoReminderCardHTML(r, v)).join('')
+          : '<div class="empty-state" style="padding:12px;">Wszystkie przeglądy i opłaty są aktualne.</div>'}
+      </div>
+    </div>`;
+
+  const monthlyHtml = monthlyRows.length ? `
+    <div class="auto-month-breakdown">
+      <div class="card-sub" style="font-weight:800;">ZESTAWIENIE MIESIĄC PO MIESIĄCU</div>
+      ${monthlyRows.map(m => `
+        <div class="auto-month-row">
+          <div>
+            <strong class="title">${esc(m.title)}</strong>
+            <div class="auto-month-sub num">Paliwo: ${fmtMoney(m.fuel)} · Inne koszty: ${fmtMoney(m.other)}</div>
+          </div>
+          <strong class="num" style="font-size:13.5px;">${fmtMoney(m.total)}</strong>
+        </div>
+      `).join('')}
+    </div>` : '';
+
   return `
     ${autoVehicleSelectorBarHTML(v)}
+
+    ${remCardHtml}
 
     <div class="card">
       <div class="card-head">
@@ -5901,14 +6484,21 @@ function autoRenderHome(v) {
       <div class="card-head">
         <div>
           <div class="card-title">Koszty</div>
-          <div class="card-sub">Bieżący i poprzedni miesiąc</div>
+          <div class="card-sub">Bieżący i poprzedni miesiąc oraz rozbicie miesięczne</div>
         </div>
-        <button class="btn btn-soft btn-sm" onclick="autoSetTab('timeline')">Dziennik &rarr;</button>
+        <button class="btn btn-soft btn-sm" onclick="autoOpenCostModal()">+ Koszt</button>
       </div>
+      <div class="card-sub" style="font-weight:800;margin-bottom:6px;color:var(--accent);">W TYM MIESIĄCU</div>
+      <div class="kpi-row" style="margin-bottom:10px;">
+        <div class="kpi-box"><small>Paliwo</small><strong class="num">${fmtMoney(st.curMonthFuelCost)}</strong></div>
+        <div class="kpi-box"><small>Inne koszty</small><strong class="num">${fmtMoney(cst.curMonthOtherCost)}</strong></div>
+      </div>
+      <div class="card-sub" style="font-weight:800;margin-bottom:6px;">W POPRZEDNIM MIESIĄCU</div>
       <div class="kpi-row">
-        <div class="kpi-box"><small>W tym miesiącu · Paliwo</small><strong class="num">${fmtMoney(st.curMonthFuelCost)}</strong></div>
-        <div class="kpi-box"><small>Poprzedni miesiąc · Paliwo</small><strong class="num">${fmtMoney(st.prevMonthFuelCost)}</strong></div>
+        <div class="kpi-box"><small>Paliwo</small><strong class="num">${fmtMoney(st.prevMonthFuelCost)}</strong></div>
+        <div class="kpi-box"><small>Inne koszty</small><strong class="num">${fmtMoney(cst.prevMonthOtherCost)}</strong></div>
       </div>
+      ${monthlyHtml}
     </div>
 
     <div class="card">
@@ -5929,26 +6519,132 @@ function autoRenderHome(v) {
     </div>`;
 }
 
+function autoSetTimelineFilter(f) {
+  autoState.timelineFilter = f;
+  autoPersist();
+  autoRender();
+}
+
+function autoSetPeriodFilter(pf) {
+  autoState.periodFilter = pf;
+  autoPersist();
+  autoRender();
+}
+
+function autoOnCustomPeriodChange() {
+  const fEl = document.getElementById('autoCustomFrom');
+  const tEl = document.getElementById('autoCustomTo');
+  if (fEl) autoState.customFrom = fEl.value || '';
+  if (tEl) autoState.customTo = tEl.value || '';
+  autoPersist();
+  autoRender();
+}
+
 function autoRenderTimeline(v) {
   if (!v) return autoRenderHome(null);
   const st = autoGetVehicleFuelStats(v.id);
+  const cst = autoGetVehicleCostSummary(v.id);
+  const rems = autoEvaluateReminders(v);
+  const tf = autoState.timelineFilter || 'all';
+  const pf = autoState.periodFilter || 'all';
   const monthNames = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
   const dayNames = ['Niedziela','Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota'];
 
+  const filteredFuel = st.logsDesc.filter(item => autoDateInFilter(item.date));
+  const filteredCosts = cst.logs.filter(item => autoDateInFilter(item.date));
+  const fuelSumFiltered = filteredFuel.reduce((s, x) => s + Number(x.totalCost || 0), 0);
+  const otherSumFiltered = filteredCosts.reduce((s, x) => s + ((x.isIncome ? -1 : 1) * Number(x.amount || 0)), 0);
+  const totalCombinedFiltered = fuelSumFiltered + otherSumFiltered;
+
+  const customInputsHtml = pf === 'custom' ? `
+    <div class="row-2" style="margin-top:8px;">
+      <div class="field" style="margin:0;">
+        <label>Od daty</label>
+        <input type="date" class="input" id="autoCustomFrom" value="${esc(autoState.customFrom || '')}" onchange="autoOnCustomPeriodChange()" />
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Do daty</label>
+        <input type="date" class="input" id="autoCustomTo" value="${esc(autoState.customTo || '')}" onchange="autoOnCustomPeriodChange()" />
+      </div>
+    </div>` : '';
+
+  const filterBar = `
+    <div class="card" style="padding:13px 14px;">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div>
+          <div class="card-title">Oś czasu i dzienniki</div>
+          <div class="card-sub">Łączne koszty, rozbicie na paliwo i inne koszty oraz okresy</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="autoOpenFuelModal()">+ Paliwo</button>
+          <button class="btn btn-soft btn-sm" onclick="autoOpenCostModal()">+ Koszt</button>
+          <button class="btn btn-soft btn-sm" onclick="autoOpenReminderModal()">+ Przypomnienie</button>
+        </div>
+      </div>
+      <div class="scroll-row">
+        <button class="chip ${tf==='all'?'active':''}" onclick="autoSetTimelineFilter('all')">Wszystko (${filteredFuel.length + filteredCosts.length})</button>
+        <button class="chip ${tf==='fuel'?'active':''}" onclick="autoSetTimelineFilter('fuel')">Tankowania (${filteredFuel.length})</button>
+        <button class="chip ${tf==='costs'?'active':''}" onclick="autoSetTimelineFilter('costs')">Inne koszty (${filteredCosts.length})</button>
+        <button class="chip ${tf==='reminders'?'active':''}" onclick="autoSetTimelineFilter('reminders')">Przypomnienia (${rems.length})</button>
+      </div>
+      <div class="auto-period-bar">
+        <div class="scroll-row" style="width:100%;">
+          <button class="chip ${pf==='all'?'active':''}" onclick="autoSetPeriodFilter('all')">Cały okres</button>
+          <button class="chip ${pf==='prev_month'?'active':''}" onclick="autoSetPeriodFilter('prev_month')">Poprzedni miesiąc</button>
+          <button class="chip ${pf==='cur_month'?'active':''}" onclick="autoSetPeriodFilter('cur_month')">Bieżący miesiąc</button>
+          <button class="chip ${pf==='quarter'?'active':''}" onclick="autoSetPeriodFilter('quarter')">Kwartał</button>
+          <button class="chip ${pf==='year'?'active':''}" onclick="autoSetPeriodFilter('year')">Rok</button>
+          <button class="chip ${pf==='custom'?'active':''}" onclick="autoSetPeriodFilter('custom')">Indywidualny</button>
+        </div>
+      </div>
+      ${customInputsHtml}
+      <div class="kpi-row" style="margin-top:10px;grid-template-columns:repeat(3,1fr);">
+        <div class="kpi-box"><small>Razem (${esc(autoGetPeriodBounds(pf).label)})</small><strong class="num">${fmtMoney(totalCombinedFiltered)}</strong></div>
+        <div class="kpi-box"><small>Tankowania</small><strong class="num">${fmtMoney(fuelSumFiltered)}</strong></div>
+        <div class="kpi-box"><small>Inne koszty</small><strong class="num">${fmtMoney(otherSumFiltered)}</strong></div>
+      </div>
+    </div>`;
+
+  if (tf === 'reminders') {
+    const remHtml = rems.length
+      ? `<div class="item-list">${rems.map(r => autoReminderCardHTML(r, v)).join('')}</div>`
+      : `<div class="card empty-state"><div class="card-title" style="margin-bottom:6px;">Brak przypomnień</div><div class="card-sub" style="margin-bottom:12px;">Dodaj przypomnienie o przeglądzie, polisie OC/AC lub wymianie oleju.</div><button class="btn btn-primary" onclick="autoOpenReminderModal()">+ Dodaj przypomnienie</button></div>`;
+    return `${autoVehicleSelectorBarHTML(v)}${filterBar}${remHtml}`;
+  }
+
+  const combined = [];
+  if (tf === 'all' || tf === 'fuel') {
+    filteredFuel.forEach(item => combined.push({ kind: 'fuel', date: item.date || '', time: item.time || '', odo: Number(item.odometer || 0), data: item }));
+  }
+  if (tf === 'all' || tf === 'costs') {
+    filteredCosts.forEach(item => combined.push({ kind: 'cost', date: item.date || '', time: item.time || '', odo: Number(item.odometer || 0), data: item }));
+  }
+
+  combined.sort((a, b) => {
+    const dCmp = b.date.localeCompare(a.date);
+    if (dCmp !== 0) return dCmp;
+    const tCmp = b.time.localeCompare(a.time);
+    if (tCmp !== 0) return tCmp;
+    return b.odo - a.odo;
+  });
+
   let listHtml = '';
-  if (!st.logsDesc.length) {
+  if (!combined.length) {
     listHtml = `
       <div class="card empty-state">
-        <div class="card-title" style="margin-bottom:6px;">Brak wpisów w dzienniku tankowań</div>
-        <div class="card-sub" style="margin-bottom:14px;">Dodaj pierwsze tankowanie dla pojazdu ${esc(v.name)}, aby obliczać spalanie i koszt na kilometr.</div>
-        <button class="btn btn-primary" onclick="autoOpenFuelModal()">+ Dodaj tankowanie</button>
+        <div class="card-title" style="margin-bottom:6px;">Brak wpisów w wybranym okresie</div>
+        <div class="card-sub" style="margin-bottom:14px;">Zmień filtr okresu lub dodaj tankowanie / koszt dla pojazdu ${esc(v.name)}.</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="autoOpenFuelModal()">+ Tankowanie</button>
+          <button class="btn btn-soft" onclick="autoOpenCostModal()">+ Koszt</button>
+        </div>
       </div>`;
   } else {
     const groups = {};
-    st.logsDesc.forEach(item => {
-      const ym = (item.date || '').slice(0, 7) || 'Inne';
+    combined.forEach(entry => {
+      const ym = entry.date.slice(0, 7) || 'Inne';
       if (!groups[ym]) groups[ym] = [];
-      groups[ym].push(item);
+      groups[ym].push(entry);
     });
 
     listHtml = Object.keys(groups).map(ym => {
@@ -5958,49 +6654,81 @@ function autoRenderTimeline(v) {
         headerTitle = `${monthNames[(mm || 1) - 1]} ${yy}`;
       }
       const items = groups[ym];
-      const monthSum = items.reduce((s, x) => s + Number(x.totalCost || 0), 0);
-      const rows = items.map(item => {
+      const mFuel = items.filter(e => e.kind === 'fuel').reduce((s, e) => s + Number(e.data.totalCost || 0), 0);
+      const mOther = items.filter(e => e.kind === 'cost').reduce((s, e) => s + ((e.data.isIncome ? -1 : 1) * Number(e.data.amount || 0)), 0);
+      const monthSum = mFuel + mOther;
+
+      const rows = items.map(entry => {
+        const item = entry.data;
         let dayLabel = fmtDatePL(item.date);
         if (item.date && item.date.includes('-')) {
           const [yy, mm, dd] = item.date.split('-').map(Number);
           const dObj = new Date(yy, mm - 1, dd);
           dayLabel = `${dayNames[dObj.getDay()]}, ${String(dd).padStart(2, '0')}.${String(mm).padStart(2, '0')}.${yy}`;
         }
-        const litersFmt = Number(item.liters || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const priceFmt = Number(item.pricePerL || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const consHtml = item.consumption !== null
-          ? `<span class="auto-cons-pill num">l/100km: ${item.consumption.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`
-          : (!item.fullTank ? `<span class="auto-cons-pill partial">Tankowanie częściowe</span>` : '');
-        const cpkHtml = item.costPerKm !== null
-          ? `<span class="num" style="color:var(--muted);">${item.costPerKm.toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} zł/${esc(v.distUnit || 'km')}</span>`
-          : '';
-        return `
-          <div class="auto-fuel-card" onclick="autoOpenFuelModal('${item.id}')">
-            <div class="auto-fuel-ico">
-              <svg viewBox="0 0 24 24">${SVG_ICONS.fuel}</svg>
-            </div>
-            <div style="flex:1;min-width:0;">
-              <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
-                <div style="font-size:13.5px;font-weight:800;">${esc(dayLabel)}${item.time ? ' · ' + esc(item.time) : ''}</div>
-                <strong class="num" style="font-size:14.5px;flex-shrink:0;">${fmtMoney(item.totalCost)}</strong>
+
+        if (entry.kind === 'fuel') {
+          const litersFmt = Number(item.liters || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const priceFmt = Number(item.pricePerL || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const consHtml = item.consumption !== null
+            ? `<span class="auto-cons-pill num">l/100km: ${item.consumption.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`
+            : (!item.fullTank ? `<span class="auto-cons-pill partial">Tankowanie częściowe</span>` : '');
+          const cpkHtml = item.costPerKm !== null
+            ? `<span class="num" style="color:var(--muted);">${item.costPerKm.toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} zł/${esc(v.distUnit || 'km')}</span>`
+            : '';
+          return `
+            <div class="auto-fuel-card" onclick="autoOpenFuelModal('${item.id}')">
+              <div class="auto-fuel-ico">
+                <svg viewBox="0 0 24 24">${SVG_ICONS.fuel}</svg>
               </div>
-              <div class="list-meta" style="margin-top:3px;">
-                <strong class="num" style="color:var(--text);">${litersFmt} ${esc(v.fuelUnit || 'l')}</strong>
-                <span>&rarr; ${priceFmt} zł/${esc(v.fuelUnit || 'l')}</span>
-                <span class="tag-pill">${esc(item.grade || v.fuelType)}</span>
-                ${item.station ? `<span>· ${esc(item.station)}</span>` : ''}
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+                  <div style="font-size:13.5px;font-weight:800;">Tankowanie · ${esc(dayLabel)}${item.time ? ' · ' + esc(item.time) : ''}</div>
+                  <strong class="num" style="font-size:14.5px;flex-shrink:0;">${fmtMoney(item.totalCost)}</strong>
+                </div>
+                <div class="list-meta" style="margin-top:3px;">
+                  <strong class="num" style="color:var(--text);">${litersFmt} ${esc(v.fuelUnit || 'l')}</strong>
+                  <span>&rarr; ${priceFmt} zł/${esc(v.fuelUnit || 'l')}</span>
+                  <span class="tag-pill">${esc(item.grade || v.fuelType)}</span>
+                  ${item.station ? `<span>· ${esc(item.station)}</span>` : ''}
+                </div>
+                <div class="auto-fuel-metrics">
+                  ${consHtml}
+                  ${cpkHtml}
+                </div>
+                ${item.note ? `<div class="card-sub" style="margin-top:4px;">${esc(item.note)}</div>` : ''}
               </div>
-              <div class="auto-fuel-metrics">
-                ${consHtml}
-                ${cpkHtml}
+              <div style="text-align:right;flex-shrink:0;padding-left:4px;">
+                <div class="num" style="font-size:12.5px;font-weight:800;">${autoFmtOdo(item.odometer, v.distUnit || 'km')}</div>
+                ${item.deltaKm ? `<div class="num text-ok" style="font-size:11.5px;font-weight:700;">+${item.deltaKm.toLocaleString('pl-PL')} ${esc(v.distUnit || 'km')}</div>` : ''}
               </div>
-              ${item.note ? `<div class="card-sub" style="margin-top:4px;">${esc(item.note)}</div>` : ''}
-            </div>
-            <div style="text-align:right;flex-shrink:0;padding-left:4px;">
-              <div class="num" style="font-size:12.5px;font-weight:800;">${autoFmtOdo(item.odometer, v.distUnit || 'km')}</div>
-              ${item.deltaKm ? `<div class="num text-ok" style="font-size:11.5px;font-weight:700;">+${item.deltaKm.toLocaleString('pl-PL')} ${esc(v.distUnit || 'km')}</div>` : ''}
-            </div>
-          </div>`;
+            </div>`;
+        } else {
+          const catLabel = autoNormalizeCatName(item.category);
+          const meta = AUTO_COST_CAT_META[catLabel] || { label: catLabel, icon: 'wrench', color: '#2563eb' };
+          const recurBadge = (item.recur && RECUR_LABELS[item.recur]) ? `<span class="tag-pill">↻ ${RECUR_LABELS[item.recur]}</span>` : '';
+          const amtText = item.isIncome ? `+${fmtMoney(item.amount)}` : fmtMoney(item.amount);
+          return `
+            <div class="auto-cost-card" onclick="autoOpenCostModal('${item.id}')">
+              <div class="auto-cost-ico ${item.isIncome ? 'income' : ''}" style="${item.isIncome ? '' : `background:${meta.color}22;color:${meta.color};`}">
+                <svg viewBox="0 0 24 24">${SVG_ICONS[meta.icon] || SVG_ICONS.wrench}</svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+                  <div style="font-size:13.5px;font-weight:800;">${esc(item.title || catLabel)}</div>
+                  <strong class="num ${item.isIncome ? 'text-ok' : ''}" style="font-size:14.5px;flex-shrink:0;">${amtText}</strong>
+                </div>
+                <div class="list-meta" style="margin-top:3px;">
+                  <span class="tag-pill">${esc(catLabel)}</span>
+                  <span>${esc(dayLabel)}${item.time ? ' · ' + esc(item.time) : ''}</span>
+                  ${item.isIncome ? '<span class="badge b-paid">Przychód</span>' : ''}
+                  ${recurBadge}
+                </div>
+                ${item.note ? `<div class="card-sub" style="margin-top:4px;">${esc(item.note)}</div>` : ''}
+              </div>
+              ${item.odometer ? `<div style="text-align:right;flex-shrink:0;padding-left:4px;"><div class="num" style="font-size:12.5px;font-weight:800;">${autoFmtOdo(item.odometer, v.distUnit || 'km')}</div></div>` : ''}
+            </div>`;
+        }
       }).join('');
 
       return `
@@ -6014,18 +6742,7 @@ function autoRenderTimeline(v) {
     }).join('');
   }
 
-  return `
-    ${autoVehicleSelectorBarHTML(v)}
-    <div class="card" style="padding:13px 15px;">
-      <div class="card-head" style="margin-bottom:0;">
-        <div>
-          <div class="card-title">Dziennik tankowań i oś czasu</div>
-          <div class="card-sub">${st.logsDesc.length} zapisanych tankowań · kliknij wpis, aby edytować</div>
-        </div>
-        <button class="btn btn-primary btn-sm" onclick="autoOpenFuelModal()">+ Tankowanie</button>
-      </div>
-    </div>
-    ${listHtml}`;
+  return `${autoVehicleSelectorBarHTML(v)}${filterBar}${listHtml}`;
 }
 
 function autoRenderPlaceholderStage(v, title, stageHint) {
@@ -6467,6 +7184,352 @@ function autoAskDeleteCurrentFuel() {
     closeModal('autoFuelModal');
     autoRender();
     showToast('Tankowanie usunięte');
+  });
+}
+
+
+let autoTempCostPhoto = '';
+
+function autoOnCostVehChange() {
+  const vid = document.getElementById('autoCostVehId').value;
+  const v = autoState.vehicles.find(x => x.id === vid);
+  if (!v) return;
+  document.getElementById('autoCostLastOdoHint').textContent = `Licznik: ${autoFmtOdo(v.odometer, v.distUnit || 'km')}`;
+}
+
+function autoOnCostRecurChange() {
+  const rec = document.getElementById('autoCostRecur').value;
+  document.getElementById('autoCostRecurCountBox').style.display = rec === 'none' ? 'none' : 'block';
+}
+
+function autoApplyCostTemplate(idx) {
+  const tpl = (autoState.costTemplates || [])[idx];
+  if (!tpl) return;
+  document.getElementById('autoCostCategory').value = tpl.category || 'Service';
+  document.getElementById('autoCostTitle').value = tpl.title || '';
+  document.getElementById('autoCostAmount').value = tpl.amount || '';
+  document.getElementById('autoCostIsIncome').checked = !!tpl.isIncome;
+  document.getElementById('autoCostNote').value = tpl.note || '';
+  showToast('Wczytano szablon');
+}
+
+function autoRenderCostTemplates() {
+  const box = document.getElementById('autoCostTemplatesBox');
+  const listEl = document.getElementById('autoCostTemplatesList');
+  const tpls = autoState.costTemplates || [];
+  if (!tpls.length) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+  listEl.innerHTML = tpls.map((t, i) =>
+    `<button type="button" class="chip" onclick="autoApplyCostTemplate(${i})">${esc(t.title)} (${fmtMoney(t.amount)})</button>`
+  ).join('');
+}
+
+function autoOpenCostModal(costId = '') {
+  const vActive = autoGetActiveVehicle();
+  if (!vActive) {
+    showToast('Najpierw dodaj pojazd w zakładce Pojazdy');
+    autoOpenVehicleModal();
+    return;
+  }
+  const vehSel = document.getElementById('autoCostVehId');
+  vehSel.innerHTML = autoState.vehicles.map(v =>
+    `<option value="${v.id}">${esc(v.name)} (${autoFmtOdo(v.odometer, v.distUnit || 'km')})</option>`
+  ).join('');
+
+  const delBtn = document.getElementById('autoDeleteCostBtn');
+  const recurSec = document.getElementById('autoCostRecurSection');
+  const prevWrap = document.getElementById('autoCostPhotoPreviewWrap');
+  const prevImg = document.getElementById('autoCostPhotoPreview');
+  document.getElementById('autoCostPhotoInput').value = '';
+  autoRenderCostTemplates();
+
+  if (costId) {
+    const c = (autoState.costLogs || []).find(x => x.id === costId);
+    if (!c) return;
+    document.getElementById('autoCostModalTitle').textContent = 'Edytuj koszt';
+    document.getElementById('autoCostId').value = c.id;
+    vehSel.value = c.vehicleId;
+    autoOnCostVehChange();
+    document.getElementById('autoCostCategory').value = autoNormalizeCatName(c.category || 'Serwis');
+    document.getElementById('autoCostTitle').value = c.title || '';
+    document.getElementById('autoCostAmount').value = c.amount;
+    document.getElementById('autoCostOdometer').value = c.odometer || '';
+    document.getElementById('autoCostDate').value = c.date || todayISO(0);
+    document.getElementById('autoCostTime').value = c.time || '';
+    document.getElementById('autoCostIsIncome').checked = !!c.isIncome;
+    document.getElementById('autoCostNote').value = c.note || '';
+    document.getElementById('autoCostSaveTemplate').checked = false;
+    if (recurSec) recurSec.style.display = 'none';
+    autoTempCostPhoto = c.photo || '';
+    delBtn.style.display = 'inline-flex';
+  } else {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('autoCostModalTitle').textContent = 'Dodaj koszt';
+    document.getElementById('autoCostId').value = '';
+    vehSel.value = vActive.id;
+    autoOnCostVehChange();
+    document.getElementById('autoCostCategory').value = 'Serwis';
+    document.getElementById('autoCostTitle').value = '';
+    document.getElementById('autoCostAmount').value = '';
+    document.getElementById('autoCostOdometer').value = '';
+    document.getElementById('autoCostDate').value = todayISO(0);
+    document.getElementById('autoCostTime').value = `${hh}:${mm}`;
+    document.getElementById('autoCostIsIncome').checked = false;
+    document.getElementById('autoCostNote').value = '';
+    document.getElementById('autoCostSaveTemplate').checked = false;
+    if (recurSec) recurSec.style.display = 'block';
+    document.getElementById('autoCostRecur').value = 'none';
+    autoOnCostRecurChange();
+    autoTempCostPhoto = '';
+    delBtn.style.display = 'none';
+  }
+
+  if (autoTempCostPhoto) {
+    prevImg.src = autoTempCostPhoto;
+    prevWrap.style.display = 'block';
+  } else {
+    prevWrap.style.display = 'none';
+  }
+  openModal('autoCostModal');
+}
+
+function autoHandleCostPhoto(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 840;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      autoTempCostPhoto = canvas.toDataURL('image/jpeg', 0.74);
+      document.getElementById('autoCostPhotoPreview').src = autoTempCostPhoto;
+      document.getElementById('autoCostPhotoPreviewWrap').style.display = 'block';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function autoClearCostPhoto() {
+  autoTempCostPhoto = '';
+  document.getElementById('autoCostPhotoInput').value = '';
+  document.getElementById('autoCostPhotoPreviewWrap').style.display = 'none';
+}
+
+function autoSaveCostLog(e) {
+  e.preventDefault();
+  const id = document.getElementById('autoCostId').value;
+  const vehicleId = document.getElementById('autoCostVehId').value;
+  const category = document.getElementById('autoCostCategory').value;
+  const title = document.getElementById('autoCostTitle').value.trim();
+  const amount = parseFloat(String(document.getElementById('autoCostAmount').value).replace(',', '.'));
+  const odometer = parseInt(document.getElementById('autoCostOdometer').value, 10) || 0;
+  const date = document.getElementById('autoCostDate').value || todayISO(0);
+  const time = (document.getElementById('autoCostTime').value || '').trim();
+  const isIncome = document.getElementById('autoCostIsIncome').checked;
+  const note = document.getElementById('autoCostNote').value.trim();
+  const saveTpl = document.getElementById('autoCostSaveTemplate').checked;
+
+  if (!title) { showToast('Podaj tytuł kosztu'); return; }
+  if (isNaN(amount) || amount <= 0) { showToast('Podaj poprawną kwotę'); return; }
+
+  if (!Array.isArray(autoState.costLogs)) autoState.costLogs = [];
+  if (!Array.isArray(autoState.costTemplates)) autoState.costTemplates = [];
+
+  if (saveTpl) {
+    autoState.costTemplates.push({
+      id: uid('ctpl'),
+      category,
+      title,
+      amount: Number(amount.toFixed(2)),
+      isIncome,
+      note
+    });
+  }
+
+  if (id) {
+    const idx = autoState.costLogs.findIndex(x => x.id === id);
+    if (idx !== -1) {
+      autoState.costLogs[idx] = {
+        ...autoState.costLogs[idx],
+        vehicleId,
+        category,
+        title,
+        amount: Number(amount.toFixed(2)),
+        odometer,
+        date,
+        time,
+        isIncome,
+        note,
+        photo: autoTempCostPhoto
+      };
+    }
+    showToast('Zapisano zmiany w koszcie');
+  } else {
+    const recur = document.getElementById('autoCostRecur').value || 'none';
+    const rawCnt = parseInt(document.getElementById('autoCostRecurCount').value, 10) || 1;
+    const count = recur === 'none' ? 1 : Math.max(2, Math.min(36, rawCnt));
+
+    for (let i = 0; i < count; i++) {
+      const itemDate = nextRecurDateISO(date, recur, i);
+      autoState.costLogs.push({
+        id: uid('cost'),
+        vehicleId,
+        category,
+        title,
+        amount: Number(amount.toFixed(2)),
+        odometer: i === 0 ? odometer : 0,
+        date: itemDate,
+        time,
+        isIncome,
+        note,
+        recur: recur === 'none' ? null : recur,
+        photo: i === 0 ? autoTempCostPhoto : ''
+      });
+    }
+    showToast(count > 1 ? `Dodano serię ${count} kosztów` : (isIncome ? 'Dodano przychód auta' : 'Dodano koszt auta'));
+  }
+
+  autoState.activeVehicleId = vehicleId;
+  autoSyncVehicleOdometer(vehicleId);
+  autoPersist();
+  closeModal('autoCostModal');
+  autoRender();
+}
+
+function autoAskDeleteCurrentCost() {
+  const id = document.getElementById('autoCostId').value;
+  if (!id) return;
+  openConfirm('Usuń koszt', 'Czy na pewno usunąć ten wpis kosztowy?', () => {
+    autoState.costLogs = (autoState.costLogs || []).filter(x => x.id !== id);
+    autoPersist();
+    closeModal('autoCostModal');
+    autoRender();
+    showToast('Wpis kosztowy usunięty');
+  });
+}
+
+function autoOnRemVehChange() {
+  const vid = document.getElementById('autoRemVehId').value;
+  const v = autoState.vehicles.find(x => x.id === vid);
+  if (!v) return;
+  document.getElementById('autoRemCurOdoHint').textContent = `Obecnie: ${autoFmtOdo(v.odometer, v.distUnit || 'km')}`;
+}
+
+function autoOpenReminderModal(remId = '') {
+  const vActive = autoGetActiveVehicle();
+  if (!vActive) {
+    showToast('Najpierw dodaj pojazd w zakładce Pojazdy');
+    autoOpenVehicleModal();
+    return;
+  }
+  const vehSel = document.getElementById('autoRemVehId');
+  vehSel.innerHTML = autoState.vehicles.map(v =>
+    `<option value="${v.id}">${esc(v.name)} (${autoFmtOdo(v.odometer, v.distUnit || 'km')})</option>`
+  ).join('');
+  const delBtn = document.getElementById('autoDeleteRemBtn');
+
+  if (remId) {
+    const r = (autoState.reminders || []).find(x => x.id === remId);
+    if (!r) return;
+    document.getElementById('autoRemModalTitle').textContent = 'Edytuj przypomnienie';
+    document.getElementById('autoRemId').value = r.id;
+    vehSel.value = r.vehicleId;
+    autoOnRemVehChange();
+    document.getElementById('autoRemTitle').value = r.title || '';
+    document.getElementById('autoRemCategory').value = autoNormalizeCatName(r.category || 'Serwis');
+    document.getElementById('autoRemDueDate').value = r.dueDate || '';
+    document.getElementById('autoRemDueOdometer').value = r.dueOdometer || '';
+    document.getElementById('autoRemWarnDays').value = r.warnDays || 14;
+    document.getElementById('autoRemWarnKm').value = r.warnKm || 500;
+    document.getElementById('autoRemNote').value = r.note || '';
+    document.getElementById('autoRemDone').checked = !!r.done;
+    delBtn.style.display = 'inline-flex';
+  } else {
+    document.getElementById('autoRemModalTitle').textContent = 'Nowe przypomnienie';
+    document.getElementById('autoRemId').value = '';
+    vehSel.value = vActive.id;
+    autoOnRemVehChange();
+    document.getElementById('autoRemTitle').value = '';
+    document.getElementById('autoRemCategory').value = 'Serwis';
+    document.getElementById('autoRemDueDate').value = todayISO(30);
+    document.getElementById('autoRemDueOdometer').value = '';
+    document.getElementById('autoRemWarnDays').value = 14;
+    document.getElementById('autoRemWarnKm').value = 500;
+    document.getElementById('autoRemNote').value = '';
+    document.getElementById('autoRemDone').checked = false;
+    delBtn.style.display = 'none';
+  }
+  openModal('autoReminderModal');
+}
+
+function autoSaveReminder(e) {
+  e.preventDefault();
+  const id = document.getElementById('autoRemId').value;
+  const vehicleId = document.getElementById('autoRemVehId').value;
+  const title = document.getElementById('autoRemTitle').value.trim();
+  const dueDate = document.getElementById('autoRemDueDate').value || '';
+  const dueOdometer = parseInt(document.getElementById('autoRemDueOdometer').value, 10) || 0;
+
+  if (!title) { showToast('Podaj tytuł przypomnienia'); return; }
+  if (!dueDate && !dueOdometer) { showToast('Podaj datę terminu lub docelowy licznik km'); return; }
+
+  const payload = {
+    id: id || uid('rem'),
+    vehicleId,
+    title,
+    category: document.getElementById('autoRemCategory').value,
+    dueDate,
+    dueOdometer,
+    warnDays: Math.max(1, parseInt(document.getElementById('autoRemWarnDays').value, 10) || 14),
+    warnKm: Math.max(50, parseInt(document.getElementById('autoRemWarnKm').value, 10) || 500),
+    note: document.getElementById('autoRemNote').value.trim(),
+    done: document.getElementById('autoRemDone').checked
+  };
+
+  if (!Array.isArray(autoState.reminders)) autoState.reminders = [];
+  if (id) {
+    const idx = autoState.reminders.findIndex(x => x.id === id);
+    if (idx !== -1) autoState.reminders[idx] = payload;
+    showToast('Przypomnienie zaktualizowane');
+  } else {
+    autoState.reminders.push(payload);
+    showToast('Dodano przypomnienie');
+  }
+  autoPersist();
+  closeModal('autoReminderModal');
+  autoRender();
+}
+
+function autoMarkReminderDone(remId) {
+  const r = (autoState.reminders || []).find(x => x.id === remId);
+  if (!r) return;
+  r.done = true;
+  autoPersist();
+  autoRender();
+  showToast('Przypomnienie oznaczone jako wykonane');
+}
+
+function autoAskDeleteCurrentReminder() {
+  const id = document.getElementById('autoRemId').value;
+  if (!id) return;
+  openConfirm('Usuń przypomnienie', 'Czy na pewno usunąć to przypomnienie?', () => {
+    autoState.reminders = (autoState.reminders || []).filter(x => x.id !== id);
+    autoPersist();
+    closeModal('autoReminderModal');
+    autoRender();
+    showToast('Przypomnienie usunięte');
   });
 }
 
