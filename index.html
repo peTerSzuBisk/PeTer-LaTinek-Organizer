@@ -1085,17 +1085,17 @@
       </div>
     </div>
     <div class="auth-err" id="authError"></div>
-    <form onsubmit="fbLogin(event)">
+    <div id="authFormBox" role="form" aria-label="Logowanie">
       <div class="field">
         <label>Adres e-mail</label>
-        <input type="email" id="authEmail" class="input" required autocomplete="username" placeholder="Wpisz swój e-mail" />
+        <input type="email" id="authEmail" class="input" required autocomplete="username" placeholder="Wpisz swój e-mail" onkeydown="if(event.key==='Enter'){event.preventDefault();fbLogin(event);}" />
       </div>
       <div class="field">
         <label>Hasło</label>
-        <input type="password" id="authPass" class="input" required autocomplete="current-password" placeholder="••••••••" />
+        <input type="password" id="authPass" class="input" required autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter'){event.preventDefault();fbLogin(event);}" />
       </div>
-      <button type="submit" class="btn btn-primary" id="authSubmitBtn" style="width:100%;margin-top:4px;padding:12px;">Zaloguj się</button>
-    </form>
+      <button type="button" class="btn btn-primary" id="authSubmitBtn" style="width:100%;margin-top:4px;padding:12px;" onclick="fbLogin(event)">Zaloguj się</button>
+    </div>
   </div>
 </div>
 
@@ -8763,13 +8763,25 @@ function fbStopSync() {
 }
 
 function fbLogin(e) {
-  e.preventDefault();
-  if (!fbAuth) return;
-  const email = document.getElementById('authEmail').value.trim();
-  const pass = document.getElementById('authPass').value;
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  const email = (document.getElementById('authEmail').value || '').trim();
+  const pass = document.getElementById('authPass').value || '';
   const errBox = document.getElementById('authError');
   const btn = document.getElementById('authSubmitBtn');
   errBox.classList.remove('show');
+
+  if (!email || !pass) {
+    errBox.textContent = 'Wpisz adres e-mail oraz hasło.';
+    errBox.classList.add('show');
+    return;
+  }
+
+  if (!fbAuth) {
+    errBox.textContent = 'Moduł logowania Firebase nie jest jeszcze gotowy. Sprawdź połączenie z internetem i odśwież stronę.';
+    errBox.classList.add('show');
+    return;
+  }
+
   btn.disabled = true;
   btn.textContent = 'Logowanie...';
 
