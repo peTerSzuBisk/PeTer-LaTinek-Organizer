@@ -7400,6 +7400,7 @@ function autoRenderStats(v) {
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
         <button type="button" class="btn btn-soft btn-sm" id="btnAutoCalcRoute" onclick="autoCalculateRouteByAddress()">Oblicz dystans trasy</button>
         <span class="card-sub" id="autoRouteStatus">${esc(autoState.routeStatusText || 'Wpisz miejscowość i ulicę startu oraz celu (możesz też wpisać km ręcznie)')}</span>
+        <span class="badge b-transfer num" id="autoRouteDurationBadge" style="${autoState.routeDurationText ? '' : 'display:none;'}">${esc(autoState.routeDurationText || '')}</span>
       </div>
 
       <div class="row-2">
@@ -7501,13 +7502,20 @@ async function autoCalculateRouteByAddress() {
     const rResp = await fetch(osrmUrl);
     if (!rResp.ok) throw new Error('Błąd usługi trasowania');
     const rData = await rResp.json();
-    const meters = rData && Array.isArray(rData.routes) && rData.routes[0] ? Number(rData.routes[0].distance || 0) : 0;
+    const routeObj = rData && Array.isArray(rData.routes) && rData.routes[0] ? rData.routes[0] : null;
+    const meters = routeObj ? Number(routeObj.distance || 0) : 0;
+    const seconds = routeObj ? Number(routeObj.duration || 0) : 0;
     if (!meters || meters <= 0) throw new Error('Brak wyznaczonej trasy');
 
     const v = autoGetActiveVehicle();
     const isMiles = v && v.distUnit === 'mi';
     const distValue = isMiles ? (meters / 1609.344) : (meters / 1000);
     const roundedDist = Number(distValue.toFixed(1));
+
+    const totalMins = Math.max(1, Math.round(seconds / 60));
+    const hours = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    const durationText = hours > 0 ? `Czas dojazdu: ${hours} godz. ${mins} min` : `Czas dojazdu: ${mins} min`;
 
     const distInp = document.getElementById('autoTripDist');
     if (distInp) {
@@ -7517,13 +7525,25 @@ async function autoCalculateRouteByAddress() {
 
     const msg = `Wyznaczono trasę: ${roundedDist.toLocaleString('pl-PL')} ${isMiles ? 'mi' : 'km'}`;
     autoState.routeStatusText = msg;
+    autoState.routeDurationText = durationText;
     autoPersist();
     if (statusEl) statusEl.textContent = msg;
-    showToast(msg);
+    const durBadge = document.getElementById('autoRouteDurationBadge');
+    if (durBadge) {
+      durBadge.textContent = durationText;
+      durBadge.style.display = '';
+    }
+    showToast(`${msg} · ${durationText}`);
   } catch (err) {
     const fallbackMsg = 'Nie udało się pobrać trasy z sieci - wpisz odległość ręcznie.';
     autoState.routeStatusText = fallbackMsg;
+    autoState.routeDurationText = '';
     if (statusEl) statusEl.textContent = fallbackMsg;
+    const durBadge = document.getElementById('autoRouteDurationBadge');
+    if (durBadge) {
+      durBadge.textContent = '';
+      durBadge.style.display = 'none';
+    }
     showToast('Wpisz odległość ręcznie');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Oblicz dystans trasy'; }
