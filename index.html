@@ -7372,13 +7372,40 @@ function autoRenderStats(v) {
       <div class="card-head">
         <div>
           <div class="card-title">Kalkulator kosztów podróży</div>
-          <div class="card-sub">Wylicza koszt trasy oraz wymagane paliwo w litrach</div>
+          <div class="card-sub">Wylicza koszt trasy po miejscowości i ulicy lub z ręcznego dystansu</div>
+        </div>
+      </div>
+
+      <div class="card-sub" style="font-weight:800;margin-bottom:6px;color:var(--accent);">TRASA PO MIEJSCOWOŚCI I ULICY</div>
+      <div class="row-2">
+        <div class="field">
+          <label>Start: miejscowość</label>
+          <input type="text" class="input" id="autoRouteStartCity" value="${esc(autoState.routeStartCity || '')}" placeholder="np. Leszno" />
+        </div>
+        <div class="field">
+          <label>Start: ulica i numer</label>
+          <input type="text" class="input" id="autoRouteStartStreet" value="${esc(autoState.routeStartStreet || '')}" placeholder="np. Niepodległości 49" />
         </div>
       </div>
       <div class="row-2">
         <div class="field">
+          <label>Cel: miejscowość</label>
+          <input type="text" class="input" id="autoRouteEndCity" value="${esc(autoState.routeEndCity || '')}" placeholder="np. Rydzyna" />
+        </div>
+        <div class="field">
+          <label>Cel: ulica i numer</label>
+          <input type="text" class="input" id="autoRouteEndStreet" value="${esc(autoState.routeEndStreet || '')}" placeholder="np. Przemysłowa 1" />
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-soft btn-sm" id="btnAutoCalcRoute" onclick="autoCalculateRouteByAddress()">Oblicz dystans trasy</button>
+        <span class="card-sub" id="autoRouteStatus">${esc(autoState.routeStatusText || 'Wpisz miejscowość i ulicę startu oraz celu (możesz też wpisać km ręcznie)')}</span>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
           <label>Odległość (${esc(v.distUnit || 'km')})</label>
-          <input type="number" step="1" min="0" class="input num" id="autoTripDist" value="${esc(tripDistVal)}" oninput="autoOnTripInput()" />
+          <input type="number" step="0.1" min="0" class="input num" id="autoTripDist" value="${esc(tripDistVal)}" oninput="autoOnTripInput()" />
         </div>
         <div class="field">
           <label>Cena / ${esc(v.fuelUnit || 'l')} (PLN)</label>
@@ -7395,6 +7422,112 @@ function autoRenderStats(v) {
         <small class="num" id="autoTripResultLiters">Wymagane paliwo: ${initLiters.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} l</small>
       </div>
     </div>`;
+}
+
+
+async function autoGeocodePlace(street, city) {
+  const fullQuery = [street, city].map(s => (s || '').trim()).filter(Boolean).join(', ');
+  const cityOnly = (city || '').trim();
+  const candidates = fullQuery && fullQuery !== cityOnly ? [fullQuery, cityOnly] : [fullQuery];
+
+  for (const q of candidates) {
+    if (!q) continue;
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
+      const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (!resp.ok) continue;
+      const arr = await resp.json();
+      if (Array.isArray(arr) && arr.length > 0 && arr[0].lat && arr[0].lon) {
+        return {
+          lat: parseFloat(arr[0].lat),
+          lon: parseFloat(arr[0].lon),
+          label: arr[0].display_name || q
+        };
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+async function autoCalculateRouteByAddress() {
+  const sCityEl = document.getElementById('autoRouteStartCity');
+  const sStreetEl = document.getElementById('autoRouteStartStreet');
+  const eCityEl = document.getElementById('autoRouteEndCity');
+  const eStreetEl = document.getElementById('autoRouteEndStreet');
+  const statusEl = document.getElementById('autoRouteStatus');
+  const btn = document.getElementById('btnAutoCalcRoute');
+
+  const sCity = (sCityEl ? sCityEl.value : '').trim();
+  const sStreet = (sStreetEl ? sStreetEl.value : '').trim();
+  const eCity = (eCityEl ? eCityEl.value : '').trim();
+  const eStreet = (eStreetEl ? eStreetEl.value : '').trim();
+
+  autoState.routeStartCity = sCity;
+  autoState.routeStartStreet = sStreet;
+  autoState.routeEndCity = eCity;
+  autoState.routeEndStreet = eStreet;
+  autoPersist();
+
+  if (!sCity && !sStreet) {
+    if (statusEl) statusEl.textContent = 'Podaj miejscowość lub ulicę startu.';
+    showToast('Podaj punkt startowy');
+    return;
+  }
+  if (!eCity && !eStreet) {
+    if (statusEl) statusEl.textContent = 'Podaj miejscowość lub ulicę celu.';
+    showToast('Podaj punkt docelowy');
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Szukam trasy...'; }
+  if (statusEl) statusEl.textContent = 'Wyszukuję współrzędne i trasę...';
+
+  try {
+    const startPt = await autoGeocodePlace(sStreet, sCity);
+    if (!startPt) {
+      if (statusEl) statusEl.textContent = 'Nie znaleziono adresu startu. Możesz wpisać km ręcznie.';
+      showToast('Nie znaleziono punktu startowego');
+      return;
+    }
+
+    const endPt = await autoGeocodePlace(eStreet, eCity);
+    if (!endPt) {
+      if (statusEl) statusEl.textContent = 'Nie znaleziono adresu celu. Możesz wpisać km ręcznie.';
+      showToast('Nie znaleziono punktu docelowego');
+      return;
+    }
+
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startPt.lon},${startPt.lat};${endPt.lon},${endPt.lat}?overview=false`;
+    const rResp = await fetch(osrmUrl);
+    if (!rResp.ok) throw new Error('Błąd usługi trasowania');
+    const rData = await rResp.json();
+    const meters = rData && Array.isArray(rData.routes) && rData.routes[0] ? Number(rData.routes[0].distance || 0) : 0;
+    if (!meters || meters <= 0) throw new Error('Brak wyznaczonej trasy');
+
+    const v = autoGetActiveVehicle();
+    const isMiles = v && v.distUnit === 'mi';
+    const distValue = isMiles ? (meters / 1609.344) : (meters / 1000);
+    const roundedDist = Number(distValue.toFixed(1));
+
+    const distInp = document.getElementById('autoTripDist');
+    if (distInp) {
+      distInp.value = roundedDist;
+      autoOnTripInput();
+    }
+
+    const msg = `Wyznaczono trasę: ${roundedDist.toLocaleString('pl-PL')} ${isMiles ? 'mi' : 'km'}`;
+    autoState.routeStatusText = msg;
+    autoPersist();
+    if (statusEl) statusEl.textContent = msg;
+    showToast(msg);
+  } catch (err) {
+    const fallbackMsg = 'Nie udało się pobrać trasy z sieci - wpisz odległość ręcznie.';
+    autoState.routeStatusText = fallbackMsg;
+    if (statusEl) statusEl.textContent = fallbackMsg;
+    showToast('Wpisz odległość ręcznie');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Oblicz dystans trasy'; }
+  }
 }
 
 function autoSetRepMode(mode) {
