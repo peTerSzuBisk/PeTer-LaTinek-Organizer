@@ -632,6 +632,50 @@
   .scan-status.ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(22,163,74,0.3); }
   .scan-status.err { background: var(--danger-soft); color: var(--danger); border-color: rgba(220,38,38,0.3); }
 
+
+  /* === PODKATEGORIE === */
+  .subcat-wrap {
+    margin-top: 9px; padding-left: 12px;
+    border-left: 2.5px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .subcat-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 9px; border-radius: 11px;
+    background: var(--glass); border: 1px solid var(--border);
+  }
+  .tx-subcat-box {
+    margin-top: 9px; padding: 10px; border-radius: 14px;
+    background: var(--accent-soft); border: 1px solid var(--border);
+  }
+  .tx-subcat-label {
+    font-size: 11px; font-weight: 800; color: var(--accent); margin-bottom: 7px;
+  }
+  .tx-subcat-row {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .subcat-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px; border-radius: 999px;
+    border: 1.5px solid var(--border); background: var(--glass-strong);
+    color: var(--text); font-size: 11.5px; font-weight: 700; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .subcat-chip.active {
+    border-color: var(--accent); background: var(--accent); color: #fff;
+  }
+  .legend-group { display: flex; flex-direction: column; gap: 4px; }
+  .legend-sub-list {
+    padding-left: 14px; margin-top: 2px;
+    border-left: 2px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .legend-sub-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px; padding: 5px 9px; border-radius: 9px;
+    background: var(--glass); border: 1px solid var(--border); color: var(--muted);
+  }
+
 </style>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -1162,6 +1206,7 @@
       <div class="field">
         <label>Kategoria</label>
         <div class="cat-pick-grid" id="txCatGrid"></div>
+        <div id="txSubcatBox" class="tx-subcat-box" style="display:none;"></div>
       </div>
     </div>
 
@@ -1393,7 +1438,7 @@
     <div class="row-2">
       <div class="field">
         <label>Typ</label>
-        <select id="cType" class="input">
+        <select id="cType" class="input" onchange="populateCatParentOptions()">
           <option value="expense">Wydatki</option>
           <option value="income">Dochody</option>
         </select>
@@ -1402,6 +1447,10 @@
         <label>Limit miesięczny (PLN, 0 = brak)</label>
         <input type="number" step="10" min="0" id="cLimit" class="input num" value="0" />
       </div>
+    </div>
+    <div class="field" id="cParentField">
+      <label>Kategoria nadrzędna (zostaw puste dla kategorii głównej)</label>
+      <select id="cParent" class="input"></select>
     </div>
     <div class="field">
       <label>Sekcja ikon</label>
@@ -1789,18 +1838,25 @@ function defaultState() {
       { id: 'w5', name: 'Portfel Tata Mateusza', profile: 'tata', balance: 0, excludeFromTotal: true, excludeScope: 'sum' }
     ],
     categories: [
-      { id: 'c1', name: 'Mieszkanie i czynsz', type: 'expense', section: 'Dom', limit: 0, icon: 'home', color: '#822045' },
-      { id: 'c2', name: 'Rachunki i media', type: 'expense', section: 'Dom', limit: 0, icon: 'bolt', color: '#d97706' },
-      { id: 'c3', name: 'Jedzenie i zakupy', type: 'expense', section: 'Jedzenie i picie', limit: 0, icon: 'food', color: '#2f7d57' },
-      { id: 'c4', name: 'Paliwo i auto', type: 'expense', section: 'Transport', limit: 0, icon: 'car', color: '#2563eb' },
-      { id: 'c5', name: 'Zwierzaki', type: 'expense', section: 'Gospodarstwo', limit: 0, icon: 'paw', color: '#c94c5b' },
-      { id: 'c6', name: 'Zdrowie i apteka', type: 'expense', section: 'Zdrowie', limit: 0, icon: 'heart', color: '#be123c' },
-      { id: 'c7', name: 'Trening i uroda', type: 'expense', section: 'Trening', limit: 0, icon: 'gym', color: '#0f766e' },
-      { id: 'c8', name: 'Rozrywka i wyjścia', type: 'expense', section: 'Rozrywka', limit: 0, icon: 'film', color: '#7c3aed' },
-      { id: 'c9', name: 'Zakupy i odzież', type: 'expense', section: 'Zakupy', limit: 0, icon: 'cart', color: '#e07a5f' },
-      { id: 'c10', name: 'Wynagrodzenie', type: 'income', section: 'Finanse', limit: 0, icon: 'briefcase', color: '#16a34a' },
-      { id: 'c11', name: 'Działalność i zlecenia', type: 'income', section: 'Finanse', limit: 0, icon: 'bank', color: '#0284c7' },
-      { id: 'c12', name: 'Zwroty i premie', type: 'income', section: 'Finanse', limit: 0, icon: 'coin', color: '#b58932' }
+      { id: 'c1', name: 'Rachunki', type: 'expense', parentId: null, section: 'Dom', limit: 0, icon: 'home', color: '#822045' },
+      { id: 'c1_1', name: 'Czynsz', type: 'expense', parentId: 'c1', section: 'Dom', limit: 0, icon: 'home', color: '#822045' },
+      { id: 'c1_2', name: 'Woda', type: 'expense', parentId: 'c1', section: 'Uroda', limit: 0, icon: 'drop', color: '#0284c7' },
+      { id: 'c1_3', name: 'Prąd', type: 'expense', parentId: 'c1', section: 'Dom', limit: 0, icon: 'bolt', color: '#d97706' },
+      { id: 'c1_4', name: 'Gaz', type: 'expense', parentId: 'c1', section: 'Dom', limit: 0, icon: 'bolt', color: '#e07a5f' },
+      { id: 'c2', name: 'JDG', type: 'expense', parentId: null, section: 'Finanse', limit: 0, icon: 'briefcase', color: '#4f46e5' },
+      { id: 'c2_1', name: 'ZUS', type: 'expense', parentId: 'c2', section: 'Finanse', limit: 0, icon: 'bank', color: '#4f46e5' },
+      { id: 'c2_2', name: 'PIT', type: 'expense', parentId: 'c2', section: 'Finanse', limit: 0, icon: 'chart', color: '#2563eb' },
+      { id: 'c2_3', name: 'Księgowa', type: 'expense', parentId: 'c2', section: 'Finanse', limit: 0, icon: 'coin', color: '#0284c7' },
+      { id: 'c3', name: 'Jedzenie i zakupy', type: 'expense', parentId: null, section: 'Jedzenie i picie', limit: 0, icon: 'food', color: '#2f7d57' },
+      { id: 'c4', name: 'Paliwo i auto', type: 'expense', parentId: null, section: 'Transport', limit: 0, icon: 'car', color: '#2563eb' },
+      { id: 'c5', name: 'Zwierzaki', type: 'expense', parentId: null, section: 'Gospodarstwo', limit: 0, icon: 'paw', color: '#c94c5b' },
+      { id: 'c6', name: 'Zdrowie i apteka', type: 'expense', parentId: null, section: 'Zdrowie', limit: 0, icon: 'heart', color: '#be123c' },
+      { id: 'c7', name: 'Trening i uroda', type: 'expense', parentId: null, section: 'Trening', limit: 0, icon: 'gym', color: '#0f766e' },
+      { id: 'c8', name: 'Rozrywka i wyjścia', type: 'expense', parentId: null, section: 'Rozrywka', limit: 0, icon: 'film', color: '#7c3aed' },
+      { id: 'c9', name: 'Zakupy i odzież', type: 'expense', parentId: null, section: 'Zakupy', limit: 0, icon: 'cart', color: '#e07a5f' },
+      { id: 'c10', name: 'Wynagrodzenie', type: 'income', parentId: null, section: 'Finanse', limit: 0, icon: 'briefcase', color: '#16a34a' },
+      { id: 'c11', name: 'Działalność i zlecenia', type: 'income', parentId: null, section: 'Finanse', limit: 0, icon: 'bank', color: '#0284c7' },
+      { id: 'c12', name: 'Zwroty i premie', type: 'income', parentId: null, section: 'Finanse', limit: 0, icon: 'coin', color: '#b58932' }
     ],
     transactions: [],
     plans: [],
@@ -1884,7 +1940,52 @@ function fmtDatePL(iso) {
   const [y, m, d] = iso.split('-');
   return `${d}.${m}.${y}`;
 }
-function getCat(id) { return state.categories.find(c => c.id === id) || { name: 'Inne', color: '#64748b', icon: 'tag', section: 'Inne', limit: 0 }; }
+function getCat(id) { return state.categories.find(c => c.id === id) || { id: id || '', name: 'Inne', parentId: null, color: '#64748b', icon: 'tag', section: 'Inne', limit: 0 }; }
+function getTopCats(type) {
+  return state.categories.filter(c => (!type || c.type === type) && !c.parentId);
+}
+function getSubcats(parentId) {
+  return state.categories.filter(c => c.parentId === parentId);
+}
+function getRootCat(catOrId) {
+  const c = typeof catOrId === 'string' ? getCat(catOrId) : catOrId;
+  if (c && c.parentId) {
+    const parent = state.categories.find(x => x.id === c.parentId);
+    if (parent) return parent;
+  }
+  return c || getCat('');
+}
+function getCatFullName(catOrId) {
+  const c = typeof catOrId === 'string' ? getCat(catOrId) : catOrId;
+  if (c && c.parentId) {
+    const parent = state.categories.find(x => x.id === c.parentId);
+    if (parent) return `${parent.name} · ${c.name}`;
+  }
+  return c ? c.name : 'Inne';
+}
+function catMatchesFilter(txCatId, filterCatId) {
+  if (filterCatId === 'all') return true;
+  if (txCatId === filterCatId) return true;
+  const c = getCat(txCatId);
+  return Boolean(c && c.parentId === filterCatId);
+}
+function buildHierarchicalCatOptions(typeFilter = '') {
+  const tops = getTopCats(typeFilter);
+  const out = [];
+  const used = new Set();
+  tops.forEach(top => {
+    used.add(top.id);
+    out.push(`<option value="${top.id}">${esc(top.name)}</option>`);
+    getSubcats(top.id).forEach(sub => {
+      used.add(sub.id);
+      out.push(`<option value="${sub.id}">&nbsp;&nbsp;↳ ${esc(sub.name)}</option>`);
+    });
+  });
+  state.categories.filter(c => (!typeFilter || c.type === typeFilter) && !used.has(c.id)).forEach(c => {
+    out.push(`<option value="${c.id}">${esc(c.name)}</option>`);
+  });
+  return out.join('');
+}
 function getWallet(id) { return state.wallets.find(w => w.id === id); }
 function getProfileObj(id) { return PROFILES.find(p => p.id === id) || PROFILES[0]; }
 
@@ -2070,13 +2171,31 @@ function renderDonut(svgId, legendId, items, total, thresholdPct = 0) {
   leg.innerHTML = grouped.map(it => {
     const pct = total > 0 ? ((it.amount / total) * 100).toFixed(1) : '0.0';
     const catObj = it.isOther ? { color: it.color, icon: 'tag' } : getCat(it.id);
+    const subs = Array.isArray(it.subItems) && it.subItems.length ? it.subItems : [];
+    const subsHtml = subs.length ? `
+      <div class="legend-sub-list">
+        ${subs.sort((a, b) => b.amount - a.amount).map(s => {
+          const sPct = total > 0 ? ((s.amount / total) * 100).toFixed(1) : '0.0';
+          return `
+            <div class="legend-sub-item">
+              <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">
+                <span class="dot" style="background:${s.color};width:7px;height:7px;"></span>
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:var(--text);">${esc(s.name)}</span>
+              </span>
+              <span class="num" style="font-weight:700;flex-shrink:0;">${sPct}% · ${fmtMoney(s.amount)}</span>
+            </div>`;
+        }).join('')}
+      </div>` : '';
     return `
-      <div class="legend-item">
-        <div class="legend-left">
-          ${iconCircleHTML(catObj, 'xs')}
-          <span class="legend-name">${esc(it.name)}</span>
+      <div class="legend-group">
+        <div class="legend-item">
+          <div class="legend-left">
+            ${iconCircleHTML(catObj, 'xs')}
+            <span class="legend-name">${esc(it.name)}</span>
+          </div>
+          <div class="num" style="font-weight:800;font-size:12.5px;flex-shrink:0;">${pct}% · ${fmtMoney(it.amount)}</div>
         </div>
-        <div class="num" style="font-weight:800;font-size:12.5px;flex-shrink:0;">${pct}% · ${fmtMoney(it.amount)}</div>
+        ${subsHtml}
       </div>`;
   }).join('');
 
@@ -2119,8 +2238,7 @@ function getPlanStatusOptionsHTML(p) {
 }
 
 function planDisplayTitle(p) {
-  const cat = getCat(p.catId);
-  return (p.title && p.title.trim()) ? p.title.trim() : cat.name;
+  return (p.title && p.title.trim()) ? p.title.trim() : getCatFullName(p.catId);
 }
 
 function planRowHTML(p) {
@@ -2180,9 +2298,15 @@ function renderDashboard() {
     const map = {};
     pTxs.filter(t => t.type === activeType).forEach(t => {
       const cat = getCat(t.catId);
-      if (!map[t.catId]) map[t.catId] = { id: t.catId, name: cat.name, color: cat.color, icon: cat.icon, amount: 0 };
-      map[t.catId].amount += t.amount;
+      const root = getRootCat(cat);
+      if (!map[root.id]) map[root.id] = { id: root.id, name: root.name, color: root.color, icon: root.icon, amount: 0, subMap: {} };
+      map[root.id].amount += t.amount;
+      if (cat.parentId) {
+        if (!map[root.id].subMap[cat.id]) map[root.id].subMap[cat.id] = { id: cat.id, name: cat.name, color: cat.color, amount: 0 };
+        map[root.id].subMap[cat.id].amount += t.amount;
+      }
     });
+    Object.values(map).forEach(item => { item.subItems = Object.values(item.subMap); });
     const total = activeType === 'income' ? incSum : expSum;
     document.getElementById('donutCenterLabel').textContent = activeType === 'income' ? 'Dochody' : 'Wydatki';
     document.getElementById('donutCenterVal').textContent = fmtMoney(total, true);
@@ -2540,9 +2664,15 @@ function renderCharts() {
     const map = {};
     txs.forEach(t => {
       const cat = getCat(t.catId);
-      if (!map[t.catId]) map[t.catId] = { id: t.catId, name: cat.name, color: cat.color, icon: cat.icon, limit: cat.limit, amount: 0 };
-      map[t.catId].amount += t.amount;
+      const root = getRootCat(cat);
+      if (!map[root.id]) map[root.id] = { id: root.id, name: root.name, color: root.color, icon: root.icon, limit: root.limit, amount: 0, subMap: {} };
+      map[root.id].amount += t.amount;
+      if (cat.parentId) {
+        if (!map[root.id].subMap[cat.id]) map[root.id].subMap[cat.id] = { id: cat.id, name: cat.name, color: cat.color, amount: 0 };
+        map[root.id].subMap[cat.id].amount += t.amount;
+      }
     });
+    Object.values(map).forEach(item => { item.subItems = Object.values(item.subMap); });
     document.getElementById('chartsDonutLbl').textContent = type === 'expense' ? 'Wydatki' : 'Dochody';
     document.getElementById('chartsDonutVal').textContent = fmtMoney(total);
     const grouped = renderDonut('chartsDonutSvg', 'chartsDonutLegend', Object.values(map), total, state.chartThreshold);
@@ -2580,8 +2710,7 @@ function renderCharts() {
 function renderHistoryFilters() {
   const catSel = document.getElementById('histCat');
   const prevCat = catSel.value;
-  catSel.innerHTML = '<option value="all">Wszystkie kategorie</option>' +
-    state.categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  catSel.innerHTML = '<option value="all">Wszystkie kategorie</option>' + buildHierarchicalCatOptions('');
   catSel.value = prevCat || 'all';
 
   const tags = new Set();
@@ -2602,12 +2731,12 @@ function renderHistory() {
 
   let list = state.transactions.filter(isTxVisibleInStats).filter(t => {
     if (typeF !== 'all' && t.type !== typeF) return false;
-    if (catF !== 'all' && t.catId !== catF) return false;
+    if (!catMatchesFilter(t.catId, catF)) return false;
     if (tagF !== 'all' && !(t.tags || []).includes(tagF)) return false;
     if (q) {
-      const cat = getCat(t.catId);
+      const catFull = getCatFullName(t.catId);
       const w = getWallet(t.walletId);
-      const hay = `${t.title} ${t.note || ''} ${cat.name} ${w ? w.name : ''} ${(t.tags || []).join(' ')}`.toLowerCase();
+      const hay = `${t.title} ${t.note || ''} ${catFull} ${w ? w.name : ''} ${(t.tags || []).join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -2661,9 +2790,9 @@ function txRowHTML(t) {
       <div class="list-main">
         ${iconCircleHTML(cat, 'sm')}
         <div class="list-info">
-          <div class="list-title">${esc(t.title || cat.name)}</div>
+          <div class="list-title">${esc(t.title || getCatFullName(cat))}</div>
           <div class="list-meta">
-            <span>${esc(cat.name)}</span>
+            <span>${esc(getCatFullName(cat))}</span>
             ${w ? `<span>· ${esc(w.name)}</span>` : ''}
             <span>· ${esc(getProfileObj(t.profile).short)}</span>
             ${tagsHTML}
@@ -2766,43 +2895,76 @@ function saveAdjustWallet() {
 
 /* RENDER KATEGORII */
 function renderCategoriesManager() {
-  const list = state.categories.filter(c => c.type === ui.catMgrTab);
+  const tops = getTopCats(ui.catMgrTab);
   const pTxs = getPeriodTxs().filter(t => t.type === ui.catMgrTab);
   const spendByCat = {};
   pTxs.forEach(t => { spendByCat[t.catId] = (spendByCat[t.catId] || 0) + t.amount; });
 
-  document.getElementById('categoriesManagerList').innerHTML = list.map((c, idx) => {
-    const spent = spendByCat[c.id] || 0;
+  document.getElementById('categoriesManagerList').innerHTML = tops.map((c, idx) => {
+    const subs = getSubcats(c.id);
+    const subSpent = subs.reduce((s, sc) => s + (spendByCat[sc.id] || 0), 0);
+    const spent = (spendByCat[c.id] || 0) + subSpent;
     const hasLim = c.limit > 0 && c.type === 'expense';
     const pct = hasLim ? Math.min(100, Math.round((spent / c.limit) * 100)) : 0;
+
+    const subsHtml = subs.length ? `
+      <div class="subcat-wrap">
+        ${subs.map((sc, sIdx) => {
+          const sSpent = spendByCat[sc.id] || 0;
+          const sHasLim = sc.limit > 0 && sc.type === 'expense';
+          return `
+            <div class="subcat-row">
+              <div class="list-main">
+                ${iconCircleHTML(sc, 'xs')}
+                <div class="list-info">
+                  <div class="list-title" style="font-size:13px;">${esc(sc.name)}</div>
+                  <div class="list-meta">
+                    ${sHasLim ? `<span>Limit: ${fmtMoney(sc.limit)} (wydano ${fmtMoney(sSpent)})</span>` : (sSpent > 0 ? `<span>W okresie: ${fmtMoney(sSpent)}</span>` : '<span>Podkategoria</span>')}
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;gap:4px;flex-shrink:0;">
+                <button class="btn btn-soft btn-sm" onclick="moveCategory('${sc.id}', -1)" ${sIdx===0?'disabled':''} title="Wyżej">&uarr;</button>
+                <button class="btn btn-soft btn-sm" onclick="moveCategory('${sc.id}', 1)" ${sIdx===subs.length-1?'disabled':''} title="Niżej">&darr;</button>
+                <button class="btn btn-soft btn-sm" onclick="openCategoryModal('${sc.id}')">Edytuj</button>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>` : '';
+
     return `
       <div class="list-row" style="flex-direction:column;align-items:stretch;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <div class="list-main">
             ${iconCircleHTML(c)}
             <div class="list-info">
-              <div class="list-title">${esc(c.name)}</div>
+              <div class="list-title">${esc(c.name)} ${subs.length ? `<span class="tag-pill">${subs.length} podkat.</span>` : ''}</div>
               <div class="list-meta">
                 <span>${esc(c.section)}</span>
-                ${hasLim ? `<span>· Limit: ${fmtMoney(c.limit)} (wydano ${fmtMoney(spent)})</span>` : '<span>· Bez limitu</span>'}
+                ${hasLim ? `<span>· Limit: ${fmtMoney(c.limit)} (wydano ${fmtMoney(spent)})</span>` : (spent > 0 ? `<span>· W okresie: ${fmtMoney(spent)}</span>` : '<span>· Bez limitu</span>')}
               </div>
             </div>
           </div>
-          <div style="display:flex;gap:4px;">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button class="btn btn-soft btn-sm" onclick="openCategoryModal('', '${c.id}')" title="Dodaj podkategorię">+ Podkat.</button>
             <button class="btn btn-soft btn-sm" onclick="moveCategory('${c.id}', -1)" ${idx===0?'disabled':''} title="Wyżej">&uarr;</button>
-            <button class="btn btn-soft btn-sm" onclick="moveCategory('${c.id}', 1)" ${idx===list.length-1?'disabled':''} title="Niżej">&darr;</button>
+            <button class="btn btn-soft btn-sm" onclick="moveCategory('${c.id}', 1)" ${idx===tops.length-1?'disabled':''} title="Niżej">&darr;</button>
             <button class="btn btn-soft btn-sm" onclick="openCategoryModal('${c.id}')">Edytuj</button>
           </div>
         </div>
         ${hasLim ? `<div class="prog-track" style="height:6px;margin-top:6px;"><div class="prog-fill" style="width:${pct}%;background:${spent>c.limit?'var(--danger)':c.color};"></div></div>` : ''}
+        ${subsHtml}
       </div>`;
   }).join('');
 }
 
 function moveCategory(id, dir) {
-  const same = state.categories.filter(c => c.type === ui.catMgrTab);
-  const pos = same.findIndex(c => c.id === id);
-  const target = same[pos + dir];
+  const cat = getCat(id);
+  const siblings = cat.parentId
+    ? getSubcats(cat.parentId)
+    : getTopCats(cat.type || ui.catMgrTab);
+  const pos = siblings.findIndex(c => c.id === id);
+  const target = siblings[pos + dir];
   if (!target) return;
   const i1 = state.categories.findIndex(c => c.id === id);
   const i2 = state.categories.findIndex(c => c.id === target.id);
@@ -3017,12 +3179,37 @@ function setTxType(t, preselectCatId = '') {
 }
 
 function renderTxCatGrid() {
-  const cats = state.categories.filter(c => c.type === ui.txType);
-  document.getElementById('txCatGrid').innerHTML = cats.map(c => `
-    <div class="cat-tile ${ui.txCatId===c.id?'active':''}" onclick="pickTxCat('${c.id}')">
-      ${iconCircleHTML(c, 'sm')}
-      <span>${esc(c.name)}</span>
-    </div>`).join('');
+  const tops = getTopCats(ui.txType);
+  const current = getCat(ui.txCatId);
+  const activeRootId = current && current.parentId ? current.parentId : ui.txCatId;
+
+  document.getElementById('txCatGrid').innerHTML = tops.map(c => {
+    const subCount = getSubcats(c.id).length;
+    return `
+      <div class="cat-tile ${activeRootId===c.id?'active':''}" onclick="pickTxCat('${c.id}')">
+        ${iconCircleHTML(c, 'sm')}
+        <span>${esc(c.name)}${subCount ? ' ▾' : ''}</span>
+      </div>`;
+  }).join('');
+
+  const subBox = document.getElementById('txSubcatBox');
+  if (!subBox) return;
+  const subs = activeRootId ? getSubcats(activeRootId) : [];
+  if (!subs.length) {
+    subBox.style.display = 'none';
+    subBox.innerHTML = '';
+    return;
+  }
+  const rootObj = getCat(activeRootId);
+  subBox.style.display = 'block';
+  subBox.innerHTML = `
+    <div class="tx-subcat-label">Podkategoria dla „${esc(rootObj.name)}”</div>
+    <div class="tx-subcat-row">
+      <button type="button" class="subcat-chip ${ui.txCatId===activeRootId?'active':''}" onclick="pickTxCat('${activeRootId}')">Ogólne</button>
+      ${subs.map(sc => `
+        <button type="button" class="subcat-chip ${ui.txCatId===sc.id?'active':''}" onclick="pickTxCat('${sc.id}')">${esc(sc.name)}</button>
+      `).join('')}
+    </div>`;
 }
 function pickTxCat(id) { ui.txCatId = id; renderTxCatGrid(); }
 function setQuickDate(off) { document.getElementById('txDate').value = todayISO(off); }
@@ -3146,7 +3333,7 @@ function openPlanModal(editId = '') {
 
 function populatePlanCats() {
   const t = document.getElementById('planType').value;
-  document.getElementById('planCat').innerHTML = state.categories.filter(c => c.type === t).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  document.getElementById('planCat').innerHTML = buildHierarchicalCatOptions(t);
 }
 
 function savePlanItem() {
@@ -3415,11 +3602,32 @@ function askDeleteCurrentTransfer() {
 }
 
 /* MODAL KATEGORII Z DYNAMICZNĄ ZMIANĄ IKON PO SEKCJI */
-function openCategoryModal(editId = '') {
+function populateCatParentOptions(selectedParentId = '') {
+  const type = document.getElementById('cType').value;
+  const editId = document.getElementById('editCatId').value;
+  const hasChildren = editId ? getSubcats(editId).length > 0 : false;
+  const sel = document.getElementById('cParent');
+  const field = document.getElementById('cParentField');
+  if (hasChildren) {
+    sel.innerHTML = '<option value="">Brak (ta kategoria ma już własne podkategorie)</option>';
+    sel.value = '';
+    sel.disabled = true;
+    if (field) field.style.opacity = '0.7';
+    return;
+  }
+  sel.disabled = false;
+  if (field) field.style.opacity = '1';
+  const candidates = getTopCats(type).filter(c => c.id !== editId);
+  sel.innerHTML = '<option value="">Brak (kategoria główna)</option>' +
+    candidates.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  sel.value = candidates.some(c => c.id === selectedParentId) ? selectedParentId : '';
+}
+
+function openCategoryModal(editId = '', presetParentId = '') {
   document.getElementById('editCatId').value = editId;
   if (editId) {
     const c = getCat(editId);
-    document.getElementById('catModalTitle').textContent = 'Edytuj kategorię';
+    document.getElementById('catModalTitle').textContent = c.parentId ? 'Edytuj podkategorię' : 'Edytuj kategorię';
     const sameTypeCount = state.categories.filter(x => x.type === c.type).length;
     document.getElementById('btnDeleteCat').style.display = sameTypeCount > 1 ? 'inline-flex' : 'none';
     document.getElementById('cName').value = c.name;
@@ -3428,15 +3636,19 @@ function openCategoryModal(editId = '') {
     document.getElementById('cSection').value = ICON_SECTIONS[c.section] ? c.section : 'Wszystkie';
     ui.catPickColor = c.color;
     ui.catPickIcon = c.icon;
+    populateCatParentOptions(c.parentId || '');
   } else {
-    document.getElementById('catModalTitle').textContent = 'Nowa kategoria';
+    const parentObj = presetParentId ? state.categories.find(x => x.id === presetParentId) : null;
+    document.getElementById('catModalTitle').textContent = parentObj ? `Nowa podkategoria (${parentObj.name})` : 'Nowa kategoria';
     document.getElementById('btnDeleteCat').style.display = 'none';
     document.getElementById('cName').value = '';
-    document.getElementById('cType').value = ui.catMgrTab;
+    document.getElementById('cType').value = parentObj ? parentObj.type : ui.catMgrTab;
     document.getElementById('cLimit').value = 0;
-    document.getElementById('cSection').value = 'Dom';
-    ui.catPickColor = CAT_COLORS[0];
-    ui.catPickIcon = ICON_SECTIONS['Dom'][0];
+    const defSec = parentObj && ICON_SECTIONS[parentObj.section] ? parentObj.section : 'Dom';
+    document.getElementById('cSection').value = defSec;
+    ui.catPickColor = parentObj ? parentObj.color : CAT_COLORS[0];
+    ui.catPickIcon = parentObj ? parentObj.icon : ICON_SECTIONS[defSec][0];
+    populateCatParentOptions(presetParentId || '');
   }
   renderCatPickers();
   openModal('modalCategory');
@@ -3467,9 +3679,11 @@ function saveCategory() {
   const name = document.getElementById('cName').value.trim();
   if (!name) { showToast('Podaj nazwę kategorii'); return; }
   const sec = document.getElementById('cSection').value;
+  const parentVal = (document.getElementById('cParent').value || '').trim();
   const payload = {
     name,
     type: document.getElementById('cType').value,
+    parentId: parentVal || null,
     limit: parseFloat(document.getElementById('cLimit').value) || 0,
     section: sec === 'Wszystkie' ? 'Inne' : sec,
     color: ui.catPickColor,
@@ -3478,20 +3692,28 @@ function saveCategory() {
   const editId = document.getElementById('editCatId').value;
   if (editId) {
     const idx = state.categories.findIndex(c => c.id === editId);
-    if (idx !== -1) state.categories[idx] = { ...state.categories[idx], ...payload };
+    if (idx !== -1) {
+      if (getSubcats(editId).length > 0) payload.parentId = null;
+      state.categories[idx] = { ...state.categories[idx], ...payload };
+    }
   } else {
     state.categories.push({ id: uid('c'), ...payload });
   }
   saveState();
   closeModal('modalCategory');
   renderAll();
-  showToast('Kategoria zapisana');
+  showToast(payload.parentId ? 'Podkategoria zapisana' : 'Kategoria zapisana');
 }
 
 function askDeleteCurrentCategory() {
   const id = document.getElementById('editCatId').value;
   if (!id) return;
-  openConfirm('Usuń kategorię', 'Czy na pewno usunąć tę kategorię?', () => {
+  const subs = getSubcats(id);
+  const desc = subs.length
+    ? `Ta kategoria ma ${subs.length} podkategorii. Po jej usunięciu podkategorie zostaną zachowane jako osobne kategorie główne. Kontynuować?`
+    : 'Czy na pewno usunąć tę kategorię?';
+  openConfirm('Usuń kategorię', desc, () => {
+    state.categories.forEach(c => { if (c.parentId === id) c.parentId = null; });
     const idx = state.categories.findIndex(c => c.id === id);
     if (idx !== -1) state.categories.splice(idx, 1);
     saveState();
@@ -4749,10 +4971,10 @@ async function handleReceiptScan(e) {
 
     const activeType = ui.txType === 'income' ? 'income' : 'expense';
     const cats = state.categories.filter(c => c.type === activeType);
-    const catListText = cats.map(c => `- id: "${c.id}", nazwa: "${c.name}"`).join('\n');
+    const catListText = cats.map(c => `- id: "${c.id}", nazwa: "${getCatFullName(c)}"${c.parentId ? ' (podkategoria)' : ' (kategoria główna)'}`).join('\n');
 
     const prompt = `Jesteś asystentem budżetu domowego. Odczytaj dane z załączonego paragonu lub rachunku i zwróć WYŁĄCZNIE poprawny obiekt JSON bez żadnego dodatkowego tekstu ani znaczników markdown.
-Dostępne kategorie (wybierz dokładnie jedno pasujące id z tej listy):
+Dostępne kategorie i podkategorie (jeśli pasuje konkretna podkategoria, zawsze wybierz jej id zamiast ogólnej kategorii głównej):
 ${catListText}
 
 Wymagany format JSON:
