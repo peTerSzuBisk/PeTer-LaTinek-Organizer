@@ -2337,6 +2337,13 @@
       </div>
       <div class="list-row" style="margin-bottom:8px;">
         <div>
+          <div class="list-title">Na fakturę</div>
+          <div class="card-sub">Oznacza pozycję jako koszt na fakturę VAT</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoFuelInvoice"><span class="slider"></span></label>
+      </div>
+      <div class="list-row" style="margin-bottom:8px;">
+        <div>
           <div class="list-title">Znam poziom paliwa w baku</div>
           <div class="card-sub">Opcjonalny wskaźnik % przed/po tankowaniu</div>
         </div>
@@ -2511,6 +2518,13 @@
           <div class="card-sub">Np. zwrot z ubezpieczenia, sprzedaż części</div>
         </div>
         <label class="switch"><input type="checkbox" id="autoCostIsIncome"><span class="slider"></span></label>
+      </div>
+      <div class="list-row" style="margin-bottom:8px;">
+        <div>
+          <div class="list-title">Na fakturę</div>
+          <div class="card-sub">Oznacza koszt lub przychód jako udokumentowany fakturą</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="autoCostInvoice"><span class="slider"></span></label>
       </div>
 
       <div class="field">
@@ -6246,8 +6260,10 @@ function autoBuildMonthlyBreakdown(fuelList, costList) {
   fuelList.forEach(item => {
     const ym = (item.date || '').slice(0, 7);
     if (!ym) return;
-    if (!map[ym]) map[ym] = { ym, fuel: 0, other: 0, liters: 0, count: 0 };
-    map[ym].fuel += Number(item.totalCost || 0);
+    if (!map[ym]) map[ym] = { ym, fuel: 0, fuelInvoice: 0, other: 0, otherInvoice: 0, liters: 0, count: 0 };
+    const fAmt = Number(item.totalCost || 0);
+    map[ym].fuel += fAmt;
+    if (item.invoice) map[ym].fuelInvoice += fAmt;
     map[ym].liters += Number(item.liters || 0);
     map[ym].count += 1;
   });
@@ -6255,9 +6271,10 @@ function autoBuildMonthlyBreakdown(fuelList, costList) {
   costList.forEach(item => {
     const ym = (item.date || '').slice(0, 7);
     if (!ym) return;
-    if (!map[ym]) map[ym] = { ym, fuel: 0, other: 0, liters: 0, count: 0 };
+    if (!map[ym]) map[ym] = { ym, fuel: 0, fuelInvoice: 0, other: 0, otherInvoice: 0, liters: 0, count: 0 };
     const signed = (item.isIncome ? -1 : 1) * Number(item.amount || 0);
     map[ym].other += signed;
+    if (item.invoice) map[ym].otherInvoice += signed;
     map[ym].count += 1;
   });
 
@@ -6586,7 +6603,7 @@ function autoRenderHome(v) {
         <div class="auto-month-row">
           <div>
             <strong class="title">${esc(m.title)}</strong>
-            <div class="auto-month-sub num">Paliwo: ${fmtMoney(m.fuel)} · Inne koszty: ${fmtMoney(m.other)}</div>
+            <div class="auto-month-sub num">Paliwo: ${fmtMoney(m.fuel)} (FV: ${fmtMoney(m.fuelInvoice)}) · Inne: ${fmtMoney(m.other)} (FV: ${fmtMoney(m.otherInvoice)})</div>
           </div>
           <strong class="num" style="font-size:13.5px;">${fmtMoney(m.total)}</strong>
         </div>
@@ -6826,6 +6843,7 @@ function autoRenderTimeline(v) {
                   <strong class="num" style="color:var(--text);">${litersFmt} ${esc(v.fuelUnit || 'l')}</strong>
                   <span>&rarr; ${priceFmt} zł/${esc(v.fuelUnit || 'l')}</span>
                   <span class="tag-pill">${esc(item.grade || v.fuelType)}</span>
+                  ${item.invoice ? `<span class="badge b-paid">Faktura</span>` : `<span class="badge" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">Bez faktury</span>`}
                   ${item.station ? `<span>· ${esc(item.station)}</span>` : ''}
                 </div>
                 <div class="auto-fuel-metrics">
@@ -6857,6 +6875,7 @@ function autoRenderTimeline(v) {
                 <div class="list-meta" style="margin-top:3px;">
                   <span class="tag-pill">${esc(catLabel)}</span>
                   <span>${esc(dayLabel)}${item.time ? ' · ' + esc(item.time) : ''}</span>
+                  ${item.invoice ? '<span class="badge b-paid">Faktura</span>' : '<span class="badge" style="background:var(--glass);border:1px solid var(--border);color:var(--muted);">Bez faktury</span>'}
                   ${item.isIncome ? '<span class="badge b-paid">Przychód</span>' : ''}
                   ${recurBadge}
                 </div>
@@ -8095,6 +8114,7 @@ function autoOpenFuelModal(fuelId = '') {
     document.getElementById('autoFuelDate').value = log.date || todayISO(0);
     document.getElementById('autoFuelTime').value = log.time || '';
     document.getElementById('autoFuelFullTank').checked = log.fullTank !== false;
+    document.getElementById('autoFuelInvoice').checked = !!log.invoice;
     document.getElementById('autoFuelKnowLevel').checked = !!log.knowLevel;
     document.getElementById('autoFuelLevelBefore').value = log.levelBefore ?? '';
     document.getElementById('autoFuelLevelAfter').value = log.levelAfter ?? '';
@@ -8119,6 +8139,7 @@ function autoOpenFuelModal(fuelId = '') {
     document.getElementById('autoFuelDate').value = todayISO(0);
     document.getElementById('autoFuelTime').value = `${hh}:${mm}`;
     document.getElementById('autoFuelFullTank').checked = true;
+    document.getElementById('autoFuelInvoice').checked = false;
     document.getElementById('autoFuelKnowLevel').checked = false;
     document.getElementById('autoFuelLevelBefore').value = '';
     document.getElementById('autoFuelLevelAfter').value = '';
@@ -8209,6 +8230,7 @@ function autoSaveFuelLog(e) {
     date: document.getElementById('autoFuelDate').value || todayISO(0),
     time: (document.getElementById('autoFuelTime').value || '').trim(),
     fullTank: document.getElementById('autoFuelFullTank').checked,
+    invoice: document.getElementById('autoFuelInvoice').checked,
     knowLevel: document.getElementById('autoFuelKnowLevel').checked,
     levelBefore: document.getElementById('autoFuelLevelBefore').value !== '' ? Number(document.getElementById('autoFuelLevelBefore').value) : null,
     levelAfter: document.getElementById('autoFuelLevelAfter').value !== '' ? Number(document.getElementById('autoFuelLevelAfter').value) : null,
@@ -8269,6 +8291,7 @@ function autoApplyCostTemplate(idx) {
   document.getElementById('autoCostTitle').value = tpl.title || '';
   document.getElementById('autoCostAmount').value = tpl.amount || '';
   document.getElementById('autoCostIsIncome').checked = !!tpl.isIncome;
+  if (document.getElementById('autoCostInvoice')) document.getElementById('autoCostInvoice').checked = !!tpl.invoice;
   document.getElementById('autoCostNote').value = tpl.note || '';
   showToast('Wczytano szablon');
 }
@@ -8320,6 +8343,7 @@ function autoOpenCostModal(costId = '') {
     document.getElementById('autoCostDate').value = c.date || todayISO(0);
     document.getElementById('autoCostTime').value = c.time || '';
     document.getElementById('autoCostIsIncome').checked = !!c.isIncome;
+    document.getElementById('autoCostInvoice').checked = !!c.invoice;
     document.getElementById('autoCostNote').value = c.note || '';
     document.getElementById('autoCostSaveTemplate').checked = false;
     if (recurSec) recurSec.style.display = 'none';
@@ -8340,6 +8364,7 @@ function autoOpenCostModal(costId = '') {
     document.getElementById('autoCostDate').value = todayISO(0);
     document.getElementById('autoCostTime').value = `${hh}:${mm}`;
     document.getElementById('autoCostIsIncome').checked = false;
+    document.getElementById('autoCostInvoice').checked = false;
     document.getElementById('autoCostNote').value = '';
     document.getElementById('autoCostSaveTemplate').checked = false;
     if (recurSec) recurSec.style.display = 'block';
@@ -8414,6 +8439,7 @@ function autoSaveCostLog(e) {
       title,
       amount: Number(amount.toFixed(2)),
       isIncome,
+      invoice: document.getElementById('autoCostInvoice').checked,
       note
     });
   }
