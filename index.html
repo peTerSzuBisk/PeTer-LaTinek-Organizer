@@ -1929,7 +1929,7 @@
 </div>
 
 <!-- MODAL: POTWIERDZENIE -->
-<div class="modal-bg" id="modalConfirm" onclick="bgClose(event,'modalConfirm')">
+<div class="modal-bg" id="modalConfirm" style="z-index:115;" onclick="bgClose(event,'modalConfirm')">
   <div class="modal" style="max-width:400px;">
     <div class="modal-head">
       <div class="modal-title" id="confirmTitle">Potwierdź</div>
@@ -6327,6 +6327,90 @@ function autoImportReminderToTasks(remId) {
   autoRender();
 }
 
+function autoExportToBudget(kind, itemId) {
+  let item = null;
+  if (kind === 'fuel') {
+    item = (autoState.fuelLogs || []).find(x => x.id === itemId);
+  } else {
+    item = (autoState.costLogs || []).find(x => x.id === itemId);
+  }
+  if (!item) return;
+
+  if (item.linkedBudgetTxId && state.transactions.some(t => t.id === item.linkedBudgetTxId)) {
+    showToast('Ta pozycja jest już w Budżecie');
+    return;
+  }
+
+  const v = autoState.vehicles.find(x => x.id === item.vehicleId) || autoGetActiveVehicle();
+  const isIncome = kind === 'cost' && !!item.isIncome;
+  const txType = isIncome ? 'income' : 'expense';
+  const amount = Number(kind === 'fuel' ? item.totalCost : item.amount) || 0;
+  if (amount <= 0) {
+    showToast('Kwota musi być większa od zera');
+    return;
+  }
+
+  const profile = (v && ['latinek', 'peter', 'both'].includes(v.owner)) ? v.owner : 'both';
+  const wallet = state.wallets.find(w => w.profile === profile && !w.excludeFromTotal)
+    || state.wallets.find(w => !w.excludeFromTotal)
+    || state.wallets[0];
+
+  if (!wallet) {
+    showToast('Brak portfela w module Budżet');
+    return;
+  }
+
+  let cat = null;
+  if (txType === 'expense') {
+    cat = state.categories.find(c => c.type === 'expense' && (c.id === 'c4' || /paliwo|auto|samoch/i.test(c.name)))
+      || state.categories.find(c => c.type === 'expense');
+  } else {
+    cat = state.categories.find(c => c.type === 'income' && /zwrot|auto|inne/i.test(c.name))
+      || state.categories.find(c => c.type === 'income');
+  }
+
+  const vehName = v ? v.name : 'Auto';
+  let title = '';
+  let noteParts = [];
+  if (kind === 'fuel') {
+    title = `${vehName}: Tankowanie${item.station ? ' (' + item.station + ')' : ''}`;
+    noteParts.push(`${Number(item.liters || 0).toFixed(2)} ${v ? (v.fuelUnit || 'l') : 'l'}`);
+    if (item.grade) noteParts.push(item.grade);
+  } else {
+    const catLbl = autoNormalizeCatName(item.category);
+    title = `${vehName}: ${item.title || catLbl}`;
+    noteParts.push(catLbl);
+  }
+  if (item.invoice) noteParts.push('Faktura VAT');
+  if (item.note) noteParts.push(item.note);
+
+  const tags = ['auto'];
+  if (kind === 'fuel') tags.push('paliwo');
+  if (item.invoice) tags.push('faktura');
+
+  const newTx = {
+    id: uid('tx'),
+    type: txType,
+    amount: Number(amount.toFixed(2)),
+    date: item.date || todayISO(0),
+    profile,
+    walletId: wallet.id,
+    catId: cat ? cat.id : '',
+    title,
+    tags,
+    note: noteParts.join(' · ')
+  };
+
+  state.transactions.unshift(newTx);
+  wallet.balance = Number((Number(wallet.balance || 0) + (txType === 'income' ? amount : -amount)).toFixed(2));
+  item.linkedBudgetTxId = newTx.id;
+
+  saveState();
+  autoPersist();
+  autoRender();
+  showToast(`Przeniesiono do Budżetu (${wallet.name})`);
+}
+
 function autoGetVehicleCostSummary(vehId) {
   const logs = (autoState.costLogs || []).filter(c => c.vehicleId === vehId);
   const now = new Date();
@@ -6852,9 +6936,12 @@ function autoRenderTimeline(v) {
                 </div>
                 ${item.note ? `<div class="card-sub" style="margin-top:4px;">${esc(item.note)}</div>` : ''}
               </div>
-              <div style="text-align:right;flex-shrink:0;padding-left:4px;">
+              <div style="text-align:right;flex-shrink:0;padding-left:4px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
                 <div class="num" style="font-size:12.5px;font-weight:800;">${autoFmtOdo(item.odometer, v.distUnit || 'km')}</div>
                 ${item.deltaKm ? `<div class="num text-ok" style="font-size:11.5px;font-weight:700;">+${item.deltaKm.toLocaleString('pl-PL')} ${esc(v.distUnit || 'km')}</div>` : ''}
+                ${item.linkedBudgetTxId && state.transactions.some(t => t.id === item.linkedBudgetTxId)
+                  ? `<span class="badge b-paid" onclick="event.stopPropagation()" title="Zaksięgowano w Budżecie">W Budżecie</span>`
+                  : `<button type="button" class="btn btn-soft btn-sm" style="padding:3px 7px;font-size:10.5px;" onclick="event.stopPropagation(); autoExportToBudget('fuel', '${item.id}')" title="Przenieś jednym kliknięciem do Budżetu">&rarr; Budżet</button>`}
               </div>
             </div>`;
         } else {
@@ -6881,7 +6968,12 @@ function autoRenderTimeline(v) {
                 </div>
                 ${item.note ? `<div class="card-sub" style="margin-top:4px;">${esc(item.note)}</div>` : ''}
               </div>
-              ${item.odometer ? `<div style="text-align:right;flex-shrink:0;padding-left:4px;"><div class="num" style="font-size:12.5px;font-weight:800;">${autoFmtOdo(item.odometer, v.distUnit || 'km')}</div></div>` : ''}
+              <div style="text-align:right;flex-shrink:0;padding-left:4px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                ${item.odometer ? `<div class="num" style="font-size:12.5px;font-weight:800;">${autoFmtOdo(item.odometer, v.distUnit || 'km')}</div>` : ''}
+                ${item.linkedBudgetTxId && state.transactions.some(t => t.id === item.linkedBudgetTxId)
+                  ? `<span class="badge b-paid" onclick="event.stopPropagation()" title="Zaksięgowano w Budżecie">W Budżecie</span>`
+                  : `<button type="button" class="btn btn-soft btn-sm" style="padding:3px 7px;font-size:10.5px;" onclick="event.stopPropagation(); autoExportToBudget('cost', '${item.id}')" title="Przenieś jednym kliknięciem do Budżetu">&rarr; Budżet</button>`}
+              </div>
             </div>`;
         }
       }).join('');
