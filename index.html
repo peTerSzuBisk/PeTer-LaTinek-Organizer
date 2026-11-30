@@ -958,28 +958,99 @@
   .auto-month-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
 
-  /* === MODUŁ AUTO - ETAP 4: STATYSTYKI, KALKULATOR PODRÓŻY I CZYTELNE WYKRESY === */
+  /* === MODUŁ AUTO - ETAP 4: STATYSTYKI, KALKULATOR PODRÓŻY I NOWOCZESNE WYKRESY === */
   .auto-chart-stage {
-    padding: 14px;
-    border-radius: 16px;
+    padding: 14px 14px 12px;
+    border-radius: 18px;
     background: var(--glass-input);
     border: 1px solid var(--border);
-    margin-top: 10px;
+    margin-top: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .auto-chart-inspector {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border-radius: 13px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+  }
+  .auto-chart-insp-main {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .auto-chart-insp-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+    flex-shrink: 0;
+  }
+  .auto-chart-insp-val {
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .auto-chart-insp-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .auto-chart-insp-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--glass-input);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .auto-chart-insp-dash {
+    width: 14px;
+    height: 0;
+    border-top: 2px dashed var(--accent-2);
+    display: inline-block;
+  }
+  .auto-chart-mount {
+    width: 100%;
+    min-height: 224px;
+    position: relative;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
   }
   .auto-chart-svg {
     width: 100%;
-    height: 225px;
+    height: 224px;
     display: block;
     overflow: visible;
   }
   .auto-chart-axis-text {
     fill: var(--muted);
+    font-family: var(--font);
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .auto-chart-val-text {
     fill: var(--text);
+    font-family: var(--font);
     font-size: 11px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -987,7 +1058,21 @@
   .auto-chart-grid-line {
     stroke: var(--border);
     stroke-width: 1;
-    stroke-dasharray: 3 3;
+    stroke-dasharray: 4 4;
+    opacity: 0.72;
+  }
+  .auto-chart-bar-hit {
+    cursor: pointer;
+    transition: opacity 0.18s ease;
+  }
+  .auto-chart-bar-hit.dimmed .auto-chart-bar-shape {
+    opacity: 0.45;
+  }
+  .auto-chart-bar-shape {
+    transition: opacity 0.18s ease, filter 0.18s ease;
+  }
+  .auto-chart-bar-hit.active .auto-chart-bar-shape {
+    filter: brightness(1.06);
   }
   .auto-chart-meta-strip {
     display: grid;
@@ -7218,84 +7303,307 @@ function autoBuildChartSeries(v, chartType, chartPeriod) {
   };
 }
 
+let autoActiveChartState = null;
+
+function autoNiceScale(rawMin, rawMax, isBar) {
+  let minV = isBar ? Math.min(0, rawMin) : rawMin;
+  let maxV = rawMax;
+  if (!isFinite(minV)) minV = 0;
+  if (!isFinite(maxV)) maxV = 10;
+  if (maxV === minV) {
+    if (maxV === 0) { maxV = 10; }
+    else {
+      const pad = Math.abs(maxV) * 0.2 || 1;
+      minV = isBar ? 0 : Math.max(0, minV - pad);
+      maxV = maxV + pad;
+    }
+  } else {
+    const pad = (maxV - minV) * 0.12;
+    if (!isBar) minV = Math.max(0, minV - pad * 0.8);
+    maxV = maxV + pad;
+  }
+  const tickCount = 4;
+  const roughStep = (maxV - minV) / tickCount;
+  const mag = Math.pow(10, Math.floor(Math.log10(Math.max(roughStep, 1e-6))));
+  const norm = roughStep / mag;
+  let niceNorm = 1;
+  if (norm <= 1) niceNorm = 1;
+  else if (norm <= 2) niceNorm = 2;
+  else if (norm <= 2.5) niceNorm = 2.5;
+  else if (norm <= 5) niceNorm = 5;
+  else niceNorm = 10;
+  const step = niceNorm * mag;
+  const niceMin = isBar ? Math.min(0, Math.floor(minV / step) * step) : Math.floor(minV / step) * step;
+  const niceMax = Math.ceil(maxV / step) * step;
+  const ticks = [];
+  for (let v = niceMin; v <= niceMax + step * 0.001; v += step) {
+    ticks.push(Number(v.toFixed(6)));
+  }
+  if (ticks.length > 6) {
+    return { min: niceMin, max: niceMax, ticks: [niceMin, niceMin + (niceMax - niceMin) * 0.25, niceMin + (niceMax - niceMin) * 0.5, niceMin + (niceMax - niceMin) * 0.75, niceMax] };
+  }
+  return { min: niceMin, max: niceMax, ticks };
+}
+
+function autoBuildSmoothPath(coords) {
+  if (!coords.length) return '';
+  if (coords.length === 1) return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+  if (coords.length === 2) {
+    return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)} L ${coords[1].x.toFixed(1)} ${coords[1].y.toFixed(1)}`;
+  }
+  const n = coords.length;
+  const d = [];
+  const m = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) {
+    const dx = coords[i + 1].x - coords[i].x;
+    d.push(dx !== 0 ? (coords[i + 1].y - coords[i].y) / dx : 0);
+  }
+  m[0] = d[0];
+  m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) m[i] = 0;
+    else m[i] = (d[i - 1] + d[i]) / 2;
+  }
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(d[i]) < 1e-6) {
+      m[i] = 0;
+      m[i + 1] = 0;
+    } else {
+      const a = m[i] / d[i];
+      const b = m[i + 1] / d[i];
+      const h = Math.hypot(a, b);
+      if (h > 3) {
+        const t = 3 / h;
+        m[i] = t * a * d[i];
+        m[i + 1] = t * b * d[i];
+      }
+    }
+  }
+  let path = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const dx = (coords[i + 1].x - coords[i].x) / 3;
+    const cp1x = coords[i].x + dx;
+    const cp1y = coords[i].y + m[i] * dx;
+    const cp2x = coords[i + 1].x - dx;
+    const cp2y = coords[i + 1].y - m[i + 1] * dx;
+    path += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${coords[i + 1].x.toFixed(1)} ${coords[i + 1].y.toFixed(1)}`;
+  }
+  return path;
+}
+
+function autoRoundedTopBarPath(x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h);
+  const right = x + w;
+  const bottom = y + h;
+  return `M ${x.toFixed(1)} ${bottom.toFixed(1)} L ${x.toFixed(1)} ${(y + rad).toFixed(1)} Q ${x.toFixed(1)} ${y.toFixed(1)} ${(x + rad).toFixed(1)} ${y.toFixed(1)} L ${(right - rad).toFixed(1)} ${y.toFixed(1)} Q ${right.toFixed(1)} ${y.toFixed(1)} ${right.toFixed(1)} ${(y + rad).toFixed(1)} L ${right.toFixed(1)} ${bottom.toFixed(1)} Z`;
+}
+
+function autoFormatChartVal(val, unit, chartType) {
+  if (val === null || !isFinite(val)) return '—';
+  if (chartType === 'odometer' || chartType === 'monthly_mileage') {
+    return `${Math.round(val).toLocaleString('pl-PL')} ${unit}`;
+  }
+  if (chartType === 'cost_per_km') {
+    return `${Number(val).toLocaleString('pl-PL', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${unit}`;
+  }
+  return `${Number(val).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}`;
+}
+
 function autoRenderChartSvg(series, chartType) {
   const pts = series.pts || [];
   if (!pts.length) {
+    autoActiveChartState = null;
     return `<div class="empty-state" style="padding:28px 12px;">Brak wystarczających danych dla wybranego wykresu i okresu.</div>`;
   }
+  const activeIdx = pts.length - 1;
+  autoActiveChartState = { series, chartType, activeIdx };
+  const activePt = pts[activeIdx];
+  const avgLegend = (series.avg !== null && isFinite(series.avg))
+    ? `<div class="auto-chart-insp-legend"><span class="auto-chart-insp-dash"></span><span>Śr. ${esc(autoFormatChartVal(series.avg, series.unit, chartType))}</span></div>`
+    : '';
 
-  const w = 540, h = 210;
-  const padL = 48, padR = 16, padT = 22, padB = 28;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
+  return `
+    <div class="auto-chart-stage">
+      <div class="auto-chart-inspector">
+        <div class="auto-chart-insp-main">
+          <span class="auto-chart-insp-dot"></span>
+          <div style="min-width:0;">
+            <div class="auto-chart-insp-val num" id="autoChartInspVal">${esc(autoFormatChartVal(activePt.val, series.unit, chartType))}</div>
+            <div class="auto-chart-insp-sub" id="autoChartInspSub">${esc(activePt.sub || activePt.label)}</div>
+          </div>
+        </div>
+        ${avgLegend}
+      </div>
+      <div class="auto-chart-mount" id="autoChartMount"></div>
+    </div>`;
+}
 
+function autoSelectChartPoint(idx) {
+  if (!autoActiveChartState) return;
+  const { series, chartType } = autoActiveChartState;
+  const pts = series.pts || [];
+  if (idx < 0 || idx >= pts.length) return;
+  autoActiveChartState.activeIdx = idx;
+  const pt = pts[idx];
+  const valEl = document.getElementById('autoChartInspVal');
+  const subEl = document.getElementById('autoChartInspSub');
+  if (valEl) valEl.textContent = autoFormatChartVal(pt.val, series.unit, chartType);
+  if (subEl) subEl.textContent = pt.sub || pt.label;
+  autoMountInteractiveChart(false);
+}
+
+function autoMountInteractiveChart(resetToLast = false) {
+  const mount = document.getElementById('autoChartMount');
+  if (!mount || !autoActiveChartState) return;
+  const { series, chartType } = autoActiveChartState;
+  const pts = series.pts || [];
+  if (!pts.length) return;
+
+  if (resetToLast) autoActiveChartState.activeIdx = pts.length - 1;
+  const activeIdx = Math.max(0, Math.min(pts.length - 1, autoActiveChartState.activeIdx));
+
+  const w = Math.max(280, Math.round(mount.clientWidth || 540));
+  const h = 224;
   const vals = pts.map(p => Number(p.val || 0));
-  let minV = Math.min(...vals);
-  let maxV = Math.max(...vals);
-  if (series.kind === 'bar') minV = Math.min(0, minV);
-  if (maxV === minV) { maxV = minV + 10; }
-  const span = maxV - minV;
+  const rawMin = Math.min(...vals);
+  const rawMax = Math.max(...vals);
+  const scale = autoNiceScale(rawMin, rawMax, series.kind === 'bar');
+  const minV = scale.min;
+  const maxV = scale.max;
+  const span = Math.max(1e-6, maxV - minV);
+
+  const sampleMaxLbl = chartType === 'odometer'
+    ? Math.round(maxV).toLocaleString('pl-PL')
+    : maxV.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
+  const padL = Math.max(46, Math.min(68, sampleMaxLbl.length * 7.2 + 16));
+  const padR = 16;
+  const padT = 26;
+  const padB = 30;
+  const plotW = Math.max(120, w - padL - padR);
+  const plotH = h - padT - padB;
 
   const getY = val => padT + plotH - ((val - minV) / span) * plotH;
   const getX = idx => pts.length === 1 ? padL + plotW / 2 : padL + (idx / (pts.length - 1)) * plotW;
 
+  const uidGrad = 'acg_' + chartType;
+  let defsSvg = `
+    <defs>
+      <linearGradient id="${uidGrad}_area" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.28" />
+        <stop offset="85%" stop-color="var(--accent)" stop-opacity="0.04" />
+        <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="${uidGrad}_bar" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--accent-2)" stop-opacity="1" />
+        <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.92" />
+      </linearGradient>
+      <filter id="${uidGrad}_glow" x="-10%" y="-20%" width="120%" height="140%">
+        <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="var(--accent)" flood-opacity="0.22" />
+      </filter>
+    </defs>`;
+
   let gridSvg = '';
-  const ticks = 4;
-  for (let t = 0; t <= ticks; t++) {
-    const ratio = t / ticks;
-    const yVal = minV + ratio * span;
-    const yPos = padT + plotH - ratio * plotH;
-    const lbl = chartType === 'odometer'
+  scale.ticks.forEach(yVal => {
+    const yPos = getY(yVal);
+    if (yPos < padT - 4 || yPos > padT + plotH + 4) return;
+    const lbl = (chartType === 'odometer' || chartType === 'monthly_mileage')
       ? Math.round(yVal).toLocaleString('pl-PL')
       : yVal.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
     gridSvg += `<line class="auto-chart-grid-line" x1="${padL}" y1="${yPos.toFixed(1)}" x2="${w - padR}" y2="${yPos.toFixed(1)}" />`;
-    gridSvg += `<text class="auto-chart-axis-text" x="${padL - 7}" y="${(yPos + 4).toFixed(1)}" text-anchor="end">${esc(lbl)}</text>`;
-  }
+    gridSvg += `<text class="auto-chart-axis-text" x="${(padL - 9).toFixed(1)}" y="${(yPos + 4).toFixed(1)}" text-anchor="end">${esc(lbl)}</text>`;
+  });
 
   let bodySvg = '';
   if (series.kind === 'bar') {
-    const colW = Math.max(18, Math.min(48, (plotW / pts.length) * 0.52));
+    const slotW = plotW / pts.length;
+    const barW = Math.max(18, Math.min(54, slotW * 0.48));
     const baseY = getY(Math.max(0, minV));
-    pts.forEach((p, idx) => {
-      const cx = pts.length === 1 ? padL + plotW / 2 : padL + ((idx + 0.5) / pts.length) * plotW;
-      const yTop = getY(p.val);
-      const top = Math.min(yTop, baseY);
-      const barH = Math.max(4, Math.abs(baseY - yTop));
-      bodySvg += `<rect x="${(cx - colW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${colW.toFixed(1)}" height="${barH.toFixed(1)}" rx="6" fill="var(--accent)" />`;
-      const valLbl = chartType === 'monthly_mileage' ? Math.round(p.val).toLocaleString('pl-PL') : p.val.toFixed(2);
-      bodySvg += `<text class="auto-chart-val-text" x="${cx.toFixed(1)}" y="${(top - 5).toFixed(1)}" text-anchor="middle">${esc(valLbl)}</text>`;
-      bodySvg += `<text class="auto-chart-axis-text" x="${cx.toFixed(1)}" y="${h - 7}" text-anchor="middle">${esc(p.label)}</text>`;
-    });
-  } else {
-    const coords = pts.map((p, idx) => ({ x: getX(idx), y: getY(p.val), p }));
-    const polyPts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-    const areaPts = `${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ` + polyPts + ` ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`;
 
-    bodySvg += `<polygon points="${areaPts}" fill="var(--accent-soft)" />`;
-    bodySvg += `<polyline fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}" />`;
-
-    if (series.avg !== null && isFinite(series.avg)) {
+    if (series.avg !== null && isFinite(series.avg) && series.avg >= minV && series.avg <= maxV) {
       const avgY = getY(series.avg);
-      bodySvg += `<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${w - padR}" y2="${avgY.toFixed(1)}" stroke="var(--info)" stroke-width="1.5" stroke-dasharray="5 4" />`;
+      bodySvg += `<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${w - padR}" y2="${avgY.toFixed(1)}" stroke="var(--accent-2)" stroke-width="1.4" stroke-dasharray="5 4" opacity="0.85" />`;
     }
 
-    const stepX = Math.max(1, Math.ceil(coords.length / 6));
+    pts.forEach((p, idx) => {
+      const cx = padL + (idx + 0.5) * slotW;
+      const bx = cx - barW / 2;
+      const yTop = getY(p.val);
+      const top = Math.min(yTop, baseY);
+      const barH = Math.max(6, Math.abs(baseY - yTop));
+      const isAct = idx === activeIdx;
+      const valLbl = chartType === 'monthly_mileage'
+        ? Math.round(p.val).toLocaleString('pl-PL')
+        : Number(p.val).toLocaleString('pl-PL', { maximumFractionDigits: 0 });
+
+      bodySvg += `
+        <g class="auto-chart-bar-hit ${isAct ? 'active' : 'dimmed'}" onclick="autoSelectChartPoint(${idx})" onmouseenter="autoSelectChartPoint(${idx})">
+          <rect x="${(cx - slotW / 2).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + padB}" fill="transparent" />
+          <path d="${autoRoundedTopBarPath(bx, padT, barW, plotH, 10)}" fill="var(--border)" opacity="0.22" />
+          <path class="auto-chart-bar-shape" d="${autoRoundedTopBarPath(bx, top, barW, barH, 10)}" fill="url(#${uidGrad}_bar)" ${isAct ? `filter="url(#${uidGrad}_glow)"` : ''} />
+          <text class="auto-chart-val-text" x="${cx.toFixed(1)}" y="${Math.max(14, top - 7).toFixed(1)}" text-anchor="middle" opacity="${isAct ? '1' : '0.78'}">${esc(valLbl)}</text>
+          <text class="auto-chart-axis-text" x="${cx.toFixed(1)}" y="${h - 8}" text-anchor="middle" style="${isAct ? 'fill:var(--accent);font-weight:800;' : ''}">${esc(p.label)}</text>
+        </g>`;
+    });
+  } else {
+    const coords = pts.map((p, idx) => ({ x: getX(idx), y: getY(p.val), p, idx }));
+    const linePath = autoBuildSmoothPath(coords);
+    const baseBottom = (padT + plotH).toFixed(1);
+    const areaPath = coords.length > 1
+      ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baseBottom} L ${coords[0].x.toFixed(1)} ${baseBottom} Z`
+      : '';
+
+    if (areaPath) {
+      bodySvg += `<path d="${areaPath}" fill="url(#${uidGrad}_area)" />`;
+    }
+
+    if (series.avg !== null && isFinite(series.avg) && series.avg >= minV && series.avg <= maxV) {
+      const avgY = getY(series.avg);
+      bodySvg += `<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${w - padR}" y2="${avgY.toFixed(1)}" stroke="var(--accent-2)" stroke-width="1.4" stroke-dasharray="5 4" opacity="0.82" />`;
+    }
+
+    if (coords.length > 1) {
+      bodySvg += `<path d="${linePath}" fill="none" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" filter="url(#${uidGrad}_glow)" />`;
+    }
+
+    const act = coords[activeIdx];
+    if (act) {
+      bodySvg += `<line x1="${act.x.toFixed(1)}" y1="${padT}" x2="${act.x.toFixed(1)}" y2="${baseBottom}" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.55" />`;
+    }
+
+    const maxLabels = Math.max(3, Math.min(7, Math.floor(plotW / 68)));
+    const stepX = Math.max(1, Math.ceil(coords.length / maxLabels));
+
     coords.forEach((c, idx) => {
-      bodySvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.8" fill="var(--accent)" stroke="var(--glass-strong)" stroke-width="1.5" />`;
-      if (idx % stepX === 0 || idx === coords.length - 1) {
-        bodySvg += `<text class="auto-chart-axis-text" x="${c.x.toFixed(1)}" y="${h - 7}" text-anchor="middle">${esc(c.p.label)}</text>`;
+      const isAct = idx === activeIdx;
+      const showLbl = idx === 0 || idx === coords.length - 1 || (idx % stepX === 0 && (coords.length - 1 - idx) >= Math.ceil(stepX * 0.5));
+      if (showLbl) {
+        bodySvg += `<text class="auto-chart-axis-text" x="${c.x.toFixed(1)}" y="${h - 8}" text-anchor="middle" style="${isAct ? 'fill:var(--accent);font-weight:800;' : ''}">${esc(c.p.label)}</text>`;
       }
+      if (isAct) {
+        bodySvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="10" fill="var(--accent)" opacity="0.18" />`;
+        bodySvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="var(--accent)" stroke="var(--glass-strong)" stroke-width="2.2" />`;
+      } else {
+        bodySvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.2" fill="var(--glass-strong)" stroke="var(--accent)" stroke-width="2" />`;
+      }
+    });
+
+    const hitW = coords.length > 1 ? plotW / (coords.length - 1) : plotW;
+    coords.forEach((c, idx) => {
+      const hx = Math.max(padL, c.x - hitW / 2);
+      const hw = Math.min(w - padR - hx, hitW);
+      bodySvg += `<rect x="${hx.toFixed(1)}" y="${padT}" width="${Math.max(12, hw).toFixed(1)}" height="${plotH + padB}" fill="transparent" style="cursor:pointer;" onclick="autoSelectChartPoint(${idx})" onmouseenter="autoSelectChartPoint(${idx})" />`;
     });
   }
 
-  return `
-    <div class="auto-chart-stage">
-      <svg class="auto-chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-        ${gridSvg}
-        ${bodySvg}
-      </svg>
-    </div>`;
+  mount.innerHTML = `<svg class="auto-chart-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${defsSvg}${gridSvg}${bodySvg}</svg>`;
 }
+
+let autoChartResizeTimer = null;
+window.addEventListener('resize', () => {
+  if (!document.getElementById('autoChartMount')) return;
+  clearTimeout(autoChartResizeTimer);
+  autoChartResizeTimer = setTimeout(() => autoMountInteractiveChart(false), 90);
+});
 
 function autoSetStatsSubTab(tab) {
   autoState.statsSubTab = tab;
@@ -7478,7 +7786,7 @@ function autoRenderStats(v) {
       <div class="card-head">
         <div>
           <div class="card-title">Wykresy i trendy</div>
-          <div class="card-sub">Czytelne tło dopasowane do aktywnego motywu</div>
+          <div class="card-sub">Dotknij słupek lub punkt na linii, aby sprawdzić szczegóły</div>
         </div>
       </div>
       <div class="scroll-row" style="margin-bottom:8px;">
@@ -7974,7 +8282,10 @@ function autoRender() {
   const v = autoGetActiveVehicle();
   if (autoState.activeTab === 'home') root.innerHTML = autoRenderHome(v);
   else if (autoState.activeTab === 'timeline') root.innerHTML = autoRenderTimeline(v);
-  else if (autoState.activeTab === 'stats') root.innerHTML = autoRenderStats(v);
+  else if (autoState.activeTab === 'stats') {
+    root.innerHTML = autoRenderStats(v);
+    requestAnimationFrame(() => autoMountInteractiveChart(true));
+  }
   else root.innerHTML = autoRenderGarage();
 }
 
