@@ -1298,7 +1298,7 @@
           <div class="card-head">
             <div>
               <div class="card-title">Nadchodzące pozycje z Planu</div>
-              <div class="card-sub">Tylko oczekujące - rozliczone znajdziesz w zakładce Plan</div>
+              <div class="card-sub" id="upcomingPlanSub">Tylko oczekujące w aktywnym okresie - rozliczone znajdziesz w zakładce Plan</div>
             </div>
             <button class="btn btn-primary btn-plan-big" onclick="openPlanModal()">+ Dodaj do Planu</button>
           </div>
@@ -1312,7 +1312,7 @@
         <div class="card-head">
           <div>
             <div class="card-title">Symulator Budżetu</div>
-            <div class="card-sub">Sprawdź ile pieniędzy zostanie po realizacji planu</div>
+            <div class="card-sub" id="simPeriodSub">Symulacja dla wybranego okresu</div>
           </div>
           <button class="btn btn-primary btn-plan-big" onclick="openPlanModal()">+ Dodaj do Planu</button>
         </div>
@@ -1341,7 +1341,7 @@
 
       <div class="card">
         <div class="card-head">
-          <div class="card-title">Wszystkie pozycje w Planie</div>
+          <div class="card-title" id="planListTitle">Pozycje w Planie</div>
           <div class="scroll-row">
             <button class="chip active" data-pf="all" onclick="setPlanFilter('all')">Wszystkie</button>
             <button class="chip" data-pf="expense" onclick="setPlanFilter('expense')">Wydatki</button>
@@ -3196,6 +3196,11 @@ function getPeriodTxs() {
   return state.transactions.filter(t => isTxVisibleInStats(t) && t.date >= from && t.date <= to);
 }
 
+function getPeriodPlans() {
+  const { from, to } = getPeriodRange();
+  return state.plans.filter(p => isPlanVisible(p) && p.dueDate >= from && p.dueDate <= to);
+}
+
 /* DONUT SVG + PEŁNA LISTA POD DIAGRAMEM */
 function renderDonut(svgId, legendId, items, total, thresholdPct = 0) {
   const svg = document.getElementById(svgId);
@@ -3439,19 +3444,28 @@ function renderDashboard() {
   }
 }
 
-/* POPRAWKA 3: NA PULPICIE TYLKO OCZEKUJĄCE POZYCJE (STATUS 'todo') */
+/* POPRAWKA 3: NA PULPICIE TYLKO OCZEKUJĄCE POZYCJE W AKTYWNYM OKRESIE (STATUS 'todo') */
 function renderUpcomingPlans() {
-  const list = state.plans
-    .filter(p => isPlanVisible(p) && p.status === 'todo')
+  const { label } = getPeriodRange();
+  const subEl = document.getElementById('upcomingPlanSub');
+  if (subEl) subEl.textContent = `Oczekujące w okresie: ${label} - rozliczone znajdziesz w zakładce Plan`;
+  const list = getPeriodPlans()
+    .filter(p => p.status === 'todo')
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const box = document.getElementById('upcomingPlanList');
   box.innerHTML = list.length
     ? list.map(planRowHTML).join('')
-    : '<div class="empty-state">Brak oczekujących pozycji w Planie dla tego profilu</div>';
+    : `<div class="empty-state">Brak oczekujących pozycji w Planie dla okresu: ${esc(label)}</div>`;
 }
 
 function renderPlanTab() {
-  const visible = state.plans.filter(isPlanVisible);
+  const { label } = getPeriodRange();
+  const visible = getPeriodPlans();
+  const simSubEl = document.getElementById('simPeriodSub');
+  if (simSubEl) simSubEl.textContent = `Symulacja dla wybranego okresu: ${label}`;
+  const listTitleEl = document.getElementById('planListTitle');
+  if (listTitleEl) listTitleEl.textContent = `Pozycje w Planie (${label})`;
+
   const bal = getCurrentBalance();
   const planIncAll = visible.filter(p => p.type === 'income' && p.status !== 'cancelled').reduce((s, p) => s + p.amount, 0);
   const planIncTodo = visible.filter(p => p.type === 'income' && p.status === 'todo').reduce((s, p) => s + p.amount, 0);
@@ -3465,15 +3479,15 @@ function renderPlanTab() {
   if (state.simMode === 1) {
     result = bal - planExpTodo;
     base = Math.max(bal, planExpTodo, 1);
-    formula = `Bieżące saldo (${fmtMoney(bal)}) minus planowane wydatki do zapłaty (${fmtMoney(planExpTodo)})`;
+    formula = `Bieżące saldo (${fmtMoney(bal)}) minus wydatki do zapłaty w okresie ${label} (${fmtMoney(planExpTodo)})`;
   } else if (state.simMode === 2) {
     result = planIncAll - planExpAll;
     base = Math.max(planIncAll, planExpAll, 1);
-    formula = `Planowane dochody (${fmtMoney(planIncAll)}) minus planowane wydatki (${fmtMoney(planExpAll)})`;
+    formula = `Planowane dochody (${fmtMoney(planIncAll)}) minus planowane wydatki (${fmtMoney(planExpAll)}) w okresie ${label}`;
   } else {
     result = bal + planIncTodo - planExpTodo;
     base = Math.max(bal + planIncTodo, planExpTodo, 1);
-    formula = `Saldo (${fmtMoney(bal)}) plus oczekujące dochody (${fmtMoney(planIncTodo)}) minus wydatki do zapłaty (${fmtMoney(planExpTodo)})`;
+    formula = `Saldo (${fmtMoney(bal)}) plus oczekujące dochody (${fmtMoney(planIncTodo)}) minus wydatki do zapłaty (${fmtMoney(planExpTodo)}) w okresie ${label}`;
   }
 
   const isPos = result >= 0;
@@ -3493,7 +3507,7 @@ function renderPlanTab() {
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   document.getElementById('fullPlanList').innerHTML = filtered.length
     ? filtered.map(planRowHTML).join('')
-    : '<div class="empty-state">Brak pozycji w tym widoku</div>';
+    : `<div class="empty-state">Brak pozycji w Planie dla okresu: ${esc(label)}</div>`;
 }
 
 /* POPRAWKA 1: ROZLICZANIE PLANU W TYM REALNE PRZESUNIĘCIE MIĘDZY PORTFELAMI */
