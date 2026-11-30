@@ -8423,6 +8423,8 @@ function autoSaveCostLog(e) {
   const date = document.getElementById('autoCostDate').value || todayISO(0);
   const time = (document.getElementById('autoCostTime').value || '').trim();
   const isIncome = document.getElementById('autoCostIsIncome').checked;
+  const invoiceEl = document.getElementById('autoCostInvoice');
+  const invoice = invoiceEl ? !!invoiceEl.checked : false;
   const note = document.getElementById('autoCostNote').value.trim();
   const saveTpl = document.getElementById('autoCostSaveTemplate').checked;
 
@@ -8439,7 +8441,7 @@ function autoSaveCostLog(e) {
       title,
       amount: Number(amount.toFixed(2)),
       isIncome,
-      invoice: document.getElementById('autoCostInvoice').checked,
+      invoice,
       note
     });
   }
@@ -8457,6 +8459,7 @@ function autoSaveCostLog(e) {
         date,
         time,
         isIncome,
+        invoice,
         note,
         photo: autoTempCostPhoto
       };
@@ -8479,6 +8482,7 @@ function autoSaveCostLog(e) {
         date: itemDate,
         time,
         isIncome,
+        invoice,
         note,
         recur: recur === 'none' ? null : recur,
         photo: i === 0 ? autoTempCostPhoto : ''
