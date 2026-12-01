@@ -590,6 +590,25 @@
   .sync-dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   .sync-dot.busy { background: var(--warn); }
   .sync-dot.err { background: var(--danger); }
+  .collab-presence-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 12px; padding: 8px 12px; border-radius: 14px;
+    background: var(--glass); border: 1px solid var(--border); font-size: 12px;
+  }
+  .collab-peer-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11.5px;
+    background: var(--ok-soft); color: var(--ok); border: 1px solid rgba(22, 163, 74, 0.28);
+  }
+  .collab-peer-chip.stale {
+    background: var(--glass-input); color: var(--muted); border-color: var(--border);
+  }
+  .collab-lock-banner {
+    display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 13px;
+    background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(217, 119, 6, 0.35);
+    font-size: 12.5px; font-weight: 700;
+  }
+  .collab-lock-banner.show { display: block; }
 
 
   /* === AWATARY UŻYTKOWNIKÓW (IKONA / ZDJĘCIE) === */
@@ -1652,6 +1671,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="txModalTitle">Nowy wpis</div>
+    <div class="collab-lock-banner" id="txLockBanner"></div>
       <button class="close-x" onclick="closeModal('modalTx')">&times;</button>
     </div>
     <input type="hidden" id="editTxId" />
@@ -1794,6 +1814,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="planModalTitle">Nowa pozycja w Planie</div>
+    <div class="collab-lock-banner" id="planLockBanner"></div>
       <button class="close-x" onclick="closeModal('modalPlan')">&times;</button>
     </div>
     <input type="hidden" id="editPlanId" />
@@ -1853,6 +1874,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="walletModalTitle">Nowy portfel</div>
+    <div class="collab-lock-banner" id="walletLockBanner"></div>
       <button class="close-x" onclick="closeModal('modalWallet')">&times;</button>
     </div>
     <input type="hidden" id="editWalletId" />
@@ -2035,6 +2057,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="orgTaskModalTitle">Nowe zadanie</div>
+    <div class="collab-lock-banner" id="orgTaskLockBanner"></div>
       <button class="close-x" onclick="closeModal('orgTaskModal')">&times;</button>
     </div>
     <form onsubmit="orgSaveTask(event)">
@@ -2128,6 +2151,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="orgProjectModalTitle">Edytuj projekt</div>
+    <div class="collab-lock-banner" id="orgProjLockBanner"></div>
       <button class="close-x" onclick="closeModal('orgProjectModal')">&times;</button>
     </div>
     <form onsubmit="orgSaveProject(event)">
@@ -2362,6 +2386,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="autoFuelModalTitle">Nowe tankowanie</div>
+    <div class="collab-lock-banner" id="autoFuelLockBanner"></div>
       <button class="close-x" onclick="closeModal('autoFuelModal')">&times;</button>
     </div>
     <form onsubmit="autoSaveFuelLog(event)">
@@ -2545,6 +2570,7 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="autoCostModalTitle">Dodaj koszt</div>
+    <div class="collab-lock-banner" id="autoCostLockBanner"></div>
       <button class="close-x" onclick="closeModal('autoCostModal')">&times;</button>
     </div>
     <form onsubmit="autoSaveCostLog(event)">
@@ -4182,7 +4208,15 @@ function toggleHideBalance() {
   renderDashboard();
 }
 function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if (id === 'orgTaskModal' || id === 'orgProjectModal' || id === 'modalTx' || id === 'modalPlan' || id === 'modalWallet' || id === 'autoFuelModal' || id === 'autoCostModal') {
+    fbClearEditingLock();
+  }
+  if (fbDirty.budget || fbDirty.organizer || fbDirty.auto) {
+    ['budget', 'organizer', 'auto'].forEach(w => { if (fbDirty[w]) fbPushNow(w); });
+  }
+}
 function bgClose(e, id) {
   if (e.target.id === id) {
     if (id === 'modalSettle') cancelSettle();
@@ -4211,14 +4245,41 @@ function openProfileModal() {
 }
 function selectProfile(id) {
   state.activeProfile = id;
+  if (typeof fbPushPresenceNow === 'function') fbPushPresenceNow();
   saveState();
   closeModal('modalProfile');
   renderAll();
 }
 
+function ensureProfileThemes() {
+  if (!state.profileThemes || typeof state.profileThemes !== 'object') {
+    state.profileThemes = {};
+  }
+  const baseTheme = THEME_MIGRATION_MAP[state.theme] || state.theme || 'light-coral';
+  ['all', 'latinek', 'peter', 'both', 'mama', 'tata'].forEach(pid => {
+    const cur = state.profileThemes[pid];
+    state.profileThemes[pid] = THEME_MIGRATION_MAP[cur] || cur || baseTheme;
+  });
+  return state.profileThemes;
+}
+
+function getThemeForProfile(pid) {
+  const map = ensureProfileThemes();
+  const key = pid || state.activeProfile || 'all';
+  return map[key] || THEME_MIGRATION_MAP[state.theme] || state.theme || 'light-coral';
+}
+
+function getActiveTheme() {
+  return getThemeForProfile(state.activeProfile);
+}
+
 function openThemeModal() {
+  const curTheme = getActiveTheme();
+  const prof = getProfileObj(state.activeProfile);
+  const titleEl = document.querySelector('#modalTheme .modal-title');
+  if (titleEl) titleEl.textContent = `Motyw (${prof.short}) - 12 wersji`;
   const mk = arr => arr.map(t => `
-    <button class="theme-opt ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}')">
+    <button class="theme-opt ${curTheme===t.id?'active':''}" onclick="applyTheme('${t.id}')">
       <span class="swatch" style="background:${t.swatch}"></span>
       <span>${t.name}</span>
     </button>`).join('');
@@ -4226,11 +4287,18 @@ function openThemeModal() {
   document.getElementById('darkThemesGrid').innerHTML = mk(THEMES.dark);
   openModal('modalTheme');
 }
+
 function applyTheme(id) {
-  state.theme = id;
-  document.documentElement.setAttribute('data-theme', id);
+  const map = ensureProfileThemes();
+  const activeKey = state.activeProfile || 'all';
+  const mappedId = THEME_MIGRATION_MAP[id] || id;
+  map[activeKey] = mappedId;
+  state.theme = mappedId;
+  document.documentElement.setAttribute('data-theme', mappedId);
   saveState();
   openThemeModal();
+  const prof = getProfileObj(activeKey);
+  showToast(`Motyw zapisany dla: ${prof.short}`);
 }
 
 function openMonthStartModal() {
@@ -4274,7 +4342,10 @@ function openTxModal(editId = '') {
     document.getElementById('txTags').value = (tx.tags || []).join(', ');
     document.getElementById('txNote').value = tx.note || '';
     setTxType(tx.type, tx.catId);
+    fbSetEditingLock('tx', tx.id);
+    fbUpdateLockBanner('txLockBanner', 'tx', tx.id);
   } else {
+    fbUpdateLockBanner('txLockBanner', null, null);
     document.getElementById('txModalTitle').textContent = 'Nowy wpis';
     document.getElementById('txTypeTr').style.display = 'block';
     document.getElementById('txTypeTabs').style.gridTemplateColumns = 'repeat(3, 1fr)';
@@ -4491,7 +4562,10 @@ function openPlanModal(editId = '') {
     document.getElementById('planDate').value = p.dueDate;
     document.getElementById('planProfile').value = p.profile;
     document.getElementById('planTitle').value = p.title || '';
+    fbSetEditingLock('plan', p.id);
+    fbUpdateLockBanner('planLockBanner', 'plan', p.id);
   } else {
+    fbUpdateLockBanner('planLockBanner', null, null);
     document.getElementById('planModalTitle').textContent = 'Nowa pozycja w Planie';
     document.getElementById('btnDeletePlan').style.display = 'none';
     document.getElementById('btnSavePlan').textContent = 'Dodaj do Planu';
@@ -4594,7 +4668,10 @@ function openWalletModal(editId = '') {
     document.getElementById('wBalance').value = w.balance;
     document.getElementById('wExclude').checked = !!w.excludeFromTotal;
     document.getElementById('wExcludeScope').value = w.excludeScope || 'sum';
+    fbSetEditingLock('wallet', w.id);
+    fbUpdateLockBanner('walletLockBanner', 'wallet', w.id);
   } else {
+    fbUpdateLockBanner('walletLockBanner', null, null);
     document.getElementById('walletModalTitle').textContent = 'Nowy portfel';
     document.getElementById('btnDeleteWallet').style.display = 'none';
     document.getElementById('wName').value = '';
@@ -5019,16 +5096,34 @@ let orgTempPhotoData = '';
 
 /* Migracja starego motywu z Organizera, jeśli Budżet ma domyślny a Organizer miał zapisany inny */
 (function syncInitialTheme() {
+  let changed = false;
   if (THEME_MIGRATION_MAP[state.theme]) {
     state.theme = THEME_MIGRATION_MAP[state.theme];
-    saveState();
+    changed = true;
   }
+  if (!state.profileThemes || typeof state.profileThemes !== 'object') {
+    state.profileThemes = {};
+    ['all', 'latinek', 'peter', 'both', 'mama', 'tata'].forEach(pid => {
+      state.profileThemes[pid] = state.theme || 'light-coral';
+    });
+    changed = true;
+  } else {
+    Object.keys(state.profileThemes).forEach(pid => {
+      const val = state.profileThemes[pid];
+      if (THEME_MIGRATION_MAP[val]) {
+        state.profileThemes[pid] = THEME_MIGRATION_MAP[val];
+        changed = true;
+      }
+    });
+  }
+  if (changed) saveState();
 })();
 
 function setAppModule(mod) {
   const valid = ['organizer', 'budget', 'auto'];
   shellState.activeModule = valid.includes(mod) ? mod : 'organizer';
   saveShellState();
+  if (typeof fbPushPresenceNow === 'function') fbPushPresenceNow();
   renderAll();
 }
 
@@ -5721,6 +5816,7 @@ function orgRender() {
   else if (orgState.activeTab === 'reports') root.innerHTML = orgRenderReports();
   else if (orgState.activeTab === 'projects') root.innerHTML = orgRenderProjects();
   else root.innerHTML = orgRenderAccount();
+  root.innerHTML = fbRenderPresenceStripHTML() + root.innerHTML;
 }
 
 function orgSetTaskView(view) { orgState.taskView = view; orgPersist(); orgRender(); }
@@ -5832,7 +5928,10 @@ function orgOpenTaskModal(taskId = null, presetDate = null) {
     orgDraftSubtasks = Array.isArray(t.subtasks) ? t.subtasks.map(s => ({ ...s })) : [];
     orgTempPhotoData = t.photo || '';
     delBtn.style.display = 'inline-flex';
+    fbSetEditingLock('task', t.id);
+    fbUpdateLockBanner('orgTaskLockBanner', 'task', t.id);
   } else {
+    fbUpdateLockBanner('orgTaskLockBanner', null, null);
     const defaultUser = ORG_USERS.some(u => u.id === state.activeProfile) ? state.activeProfile : 'latinek';
     document.getElementById('orgTaskModalTitle').textContent = 'Nowe zadanie';
     document.getElementById('orgTaskId').value = '';
@@ -5955,7 +6054,10 @@ function orgOpenProjectModal(projId = null) {
     document.getElementById('orgProjectOwner').value = p.owner;
     document.getElementById('orgProjectColor').value = p.color;
     delBtn.style.display = orgState.projects.length > 1 ? 'inline-flex' : 'none';
+    fbSetEditingLock('project', p.id);
+    fbUpdateLockBanner('orgProjLockBanner', 'project', p.id);
   } else {
+    fbUpdateLockBanner('orgProjLockBanner', null, null);
     const defaultOwner = ORG_USERS.some(u => u.id === state.activeProfile) ? state.activeProfile : 'both';
     document.getElementById('orgProjectModalTitle').textContent = 'Nowy projekt';
     document.getElementById('orgProjectId').value = '';
@@ -6089,7 +6191,9 @@ function renderAll() {
   const mod = shellState.activeModule;
   const isBud = mod === 'budget';
   const isAuto = mod === 'auto';
-  document.documentElement.setAttribute('data-theme', state.theme);
+  const activeTheme = getActiveTheme();
+  state.theme = activeTheme;
+  document.documentElement.setAttribute('data-theme', activeTheme);
 
   const profObj = getProfileObj(state.activeProfile);
   const profShort = state.activeProfile === 'all' ? (isBud ? 'Suma' : 'Wszyscy') : profObj.short;
@@ -8301,6 +8405,7 @@ function autoRender() {
     requestAnimationFrame(() => autoMountInteractiveChart(true));
   }
   else root.innerHTML = autoRenderGarage();
+  root.innerHTML = fbRenderPresenceStripHTML() + root.innerHTML;
 }
 
 function autoToggleDualTankUI() {
@@ -9316,7 +9421,7 @@ Wymagany format JSON:
 }
 
 /* =====================================================================
-   FIREBASE AUTH + CLOUD FIRESTORE (SYNCHRONIZACJA NA ŻYWO)
+   FIREBASE AUTH + CLOUD FIRESTORE (SYNCHRONIZACJA NA ŻYWO + OCHRONA KOLIZJI)
    ===================================================================== */
 const firebaseConfig = {
   apiKey: "AIzaSyDYzHPuE6Ypq2jVyd1tHLSadWmzNbLDK7A",
@@ -9336,6 +9441,21 @@ let fbApplyingRemote = false;
 let fbUnsubs = [];
 let fbTimers = { budget: null, organizer: null, auto: null };
 let fbReady = { budget: false, organizer: false, auto: false };
+let fbDirty = { budget: false, organizer: false, auto: false };
+let fbRemoteUpdatedAt = { budget: 0, organizer: 0, auto: 0 };
+let fbRemotePeers = {};
+let fbHeartbeatTimer = null;
+let fbActiveEditingRecord = null; // { kind, recordId, label, startedAt }
+
+function fbGetActorLabel() {
+  const p = state && state.activeProfile ? state.activeProfile : 'all';
+  if (p === 'latinek') return 'LaTinek';
+  if (p === 'peter') return 'PeTer';
+  if (p === 'both') return 'LaTinek & PeTer';
+  if (p === 'mama') return 'Mama';
+  if (p === 'tata') return 'Tata';
+  return (fbUser && fbUser.email) ? fbUser.email.split('@')[0] : 'Użytkownik';
+}
 
 function fbSetStatus(mode, text) {
   const dot = document.getElementById('syncDot');
@@ -9344,8 +9464,180 @@ function fbSetStatus(mode, text) {
   if (lbl) lbl.textContent = text;
 }
 
+function fbIsUserTypingInForm() {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = (el.tagName || '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    if (el.id === 'authEmail' || el.id === 'authPass') return false;
+    return true;
+  }
+  return Boolean(document.querySelector('.modal-bg.open'));
+}
+
+function fbSetEditingLock(kind, recordId) {
+  if (!kind || !recordId) {
+    fbActiveEditingRecord = null;
+    fbPushPresenceNow();
+    return;
+  }
+  fbActiveEditingRecord = { kind, recordId, startedAt: Date.now() };
+  fbPushPresenceNow();
+}
+
+function fbClearEditingLock() {
+  if (!fbActiveEditingRecord) return;
+  fbActiveEditingRecord = null;
+  fbPushPresenceNow();
+}
+
+function fbGetPeerLockInfo(kind, recordId) {
+  if (!kind || !recordId) return null;
+  const now = Date.now();
+  const peers = Object.values(fbRemotePeers || {});
+  for (const peer of peers) {
+    if (!peer || peer.clientId === fbClientId) continue;
+    if ((now - Number(peer.lastSeen || 0)) > 45000) continue;
+    const ed = peer.editing;
+    if (ed && ed.kind === kind && ed.recordId === recordId) {
+      return peer;
+    }
+  }
+  return null;
+}
+
+function fbUpdateLockBanner(bannerId, kind, recordId) {
+  const el = document.getElementById(bannerId);
+  if (!el) return;
+  const lockPeer = fbGetPeerLockInfo(kind, recordId);
+  if (lockPeer) {
+    el.textContent = `Uwaga: ${lockPeer.actor || 'Druga osoba'} właśnie edytuje tę pozycję (${lockPeer.module || ''}). Zapis scalony zapobiegnie nadpisaniu Waszej pracy.`;
+    el.classList.add('show');
+  } else {
+    el.textContent = '';
+    el.classList.remove('show');
+  }
+}
+
+function fbRenderPresenceStripHTML() {
+  if (!fbDb || !fbUser) return '';
+  const now = Date.now();
+  const meChip = `<span class="collab-peer-chip">● Ty (${esc(fbGetActorLabel())})</span>`;
+  const peerChips = Object.values(fbRemotePeers || {})
+    .filter(p => p && p.clientId !== fbClientId && (now - Number(p.lastSeen || 0)) < 45000)
+    .map(p => {
+      const edText = (p.editing && p.editing.kind) ? ` · edytuje ${esc(p.editing.kind)}` : '';
+      return `<span class="collab-peer-chip">● ${esc(p.actor || 'Partner')} (${esc(p.module || 'live')}${edText})</span>`;
+    });
+
+  return `
+    <div class="collab-presence-bar">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        ${meChip}
+        ${peerChips.length ? peerChips.join('') : '<span class="card-sub">Drugi telefon: oczekuje lub offline</span>'}
+      </div>
+      <span class="card-sub">Praca równoległa bez nadpisywania</span>
+    </div>`;
+}
+
+function fbPushPresenceNow() {
+  if (!fbDb || !fbUser) return;
+  fbDb.collection('dom').doc('presence').collection('clients').doc(fbClientId).set({
+    clientId: fbClientId,
+    actor: fbGetActorLabel(),
+    profile: state && state.activeProfile ? state.activeProfile : 'all',
+    module: shellState && shellState.activeModule ? shellState.activeModule : 'organizer',
+    editing: fbActiveEditingRecord,
+    lastSeen: Date.now()
+  }).catch(() => {});
+}
+
+function fbStartPresence() {
+  if (!fbDb || !fbUser) return;
+  fbPushPresenceNow();
+  clearInterval(fbHeartbeatTimer);
+  fbHeartbeatTimer = setInterval(fbPushPresenceNow, 12000);
+
+  const unsub = fbDb.collection('dom').doc('presence').collection('clients').onSnapshot(snap => {
+    const map = {};
+    snap.forEach(doc => {
+      const data = doc.data() || {};
+      if (data.clientId) map[data.clientId] = data;
+    });
+    fbRemotePeers = map;
+    if (fbActiveEditingRecord) {
+      if (fbActiveEditingRecord.kind === 'task') fbUpdateLockBanner('orgTaskLockBanner', 'task', fbActiveEditingRecord.recordId);
+      if (fbActiveEditingRecord.kind === 'project') fbUpdateLockBanner('orgProjLockBanner', 'project', fbActiveEditingRecord.recordId);
+      if (fbActiveEditingRecord.kind === 'tx') fbUpdateLockBanner('txLockBanner', 'tx', fbActiveEditingRecord.recordId);
+      if (fbActiveEditingRecord.kind === 'plan') fbUpdateLockBanner('planLockBanner', 'plan', fbActiveEditingRecord.recordId);
+      if (fbActiveEditingRecord.kind === 'wallet') fbUpdateLockBanner('walletLockBanner', 'wallet', fbActiveEditingRecord.recordId);
+      if (fbActiveEditingRecord.kind === 'fuel') fbUpdateLockBanner('autoFuelLockBanner', 'fuel', fbActiveEditingRecord.recordId);
+      if (fbActiveEditingRecord.kind === 'cost') fbUpdateLockBanner('autoCostLockBanner', 'cost', fbActiveEditingRecord.recordId);
+    }
+  }, () => {});
+  fbUnsubs.push(unsub);
+}
+
+/* Inteligentne scalanie list po ID (zapobiega dublowaniu i kasowaniu pozycji przy jednoczesnej pracy) */
+function fbMergeById(localArr, remoteArr, preferRemote = false) {
+  const loc = Array.isArray(localArr) ? localArr : [];
+  const rem = Array.isArray(remoteArr) ? remoteArr : [];
+  const map = new Map();
+  if (preferRemote) {
+    loc.forEach(item => { if (item && item.id) map.set(item.id, item); });
+    rem.forEach(item => { if (item && item.id) map.set(item.id, item); });
+  } else {
+    rem.forEach(item => { if (item && item.id) map.set(item.id, item); });
+    loc.forEach(item => { if (item && item.id) map.set(item.id, item); });
+  }
+  const unnamed = [...loc.filter(x => !x || !x.id), ...rem.filter(x => !x || !x.id)];
+  return [...map.values(), ...unnamed];
+}
+
+function fbMergeBudgetPayload(localObj, remoteObj, preferRemote) {
+  const merged = { ...defaultState(), ...localObj, ...remoteObj };
+  merged.wallets = fbMergeById(localObj.wallets, remoteObj.wallets, preferRemote);
+  merged.categories = fbMergeById(localObj.categories, remoteObj.categories, preferRemote);
+  merged.transactions = fbMergeById(localObj.transactions, remoteObj.transactions, preferRemote);
+  merged.plans = fbMergeById(localObj.plans, remoteObj.plans, preferRemote);
+  merged.transfers = fbMergeById(localObj.transfers, remoteObj.transfers, preferRemote);
+
+  const locThemes = (localObj && localObj.profileThemes && typeof localObj.profileThemes === 'object') ? localObj.profileThemes : {};
+  const remThemes = (remoteObj && remoteObj.profileThemes && typeof remoteObj.profileThemes === 'object') ? remoteObj.profileThemes : {};
+  merged.profileThemes = preferRemote ? { ...locThemes, ...remThemes } : { ...remThemes, ...locThemes };
+
+  if (!merged.geminiApiKey && localObj.geminiApiKey) merged.geminiApiKey = localObj.geminiApiKey;
+  if (!merged.geminiApiKey && remoteObj.geminiApiKey) merged.geminiApiKey = remoteObj.geminiApiKey;
+
+  if (Array.isArray(merged.plans)) {
+    merged.plans.forEach(p => { if (typeof p.linkedTransferId === 'undefined') p.linkedTransferId = null; });
+  }
+  return merged;
+}
+
+function fbMergeOrganizerPayload(localObj, remoteObj, preferRemote) {
+  const merged = { ...orgDefaultState(), ...localObj, ...remoteObj };
+  merged.projects = fbMergeById(localObj.projects, remoteObj.projects, preferRemote);
+  merged.tasks = fbMergeById(localObj.tasks, remoteObj.tasks, preferRemote);
+  const locAv = (localObj && localObj.userAvatars && typeof localObj.userAvatars === 'object') ? localObj.userAvatars : {};
+  const remAv = (remoteObj && remoteObj.userAvatars && typeof remoteObj.userAvatars === 'object') ? remoteObj.userAvatars : {};
+  merged.userAvatars = preferRemote ? { ...locAv, ...remAv } : { ...remAv, ...locAv };
+  return merged;
+}
+
+function fbMergeAutoPayload(localObj, remoteObj, preferRemote) {
+  const merged = { ...autoDefaultState(), ...localObj, ...remoteObj };
+  merged.vehicles = fbMergeById(localObj.vehicles, remoteObj.vehicles, preferRemote);
+  merged.fuelLogs = fbMergeById(localObj.fuelLogs, remoteObj.fuelLogs, preferRemote);
+  merged.costLogs = fbMergeById(localObj.costLogs, remoteObj.costLogs, preferRemote);
+  merged.costTemplates = fbMergeById(localObj.costTemplates, remoteObj.costTemplates, preferRemote);
+  merged.reminders = fbMergeById(localObj.reminders, remoteObj.reminders, preferRemote);
+  return merged;
+}
+
 function fbSchedulePush(which) {
   if (!fbDb || !fbUser || fbApplyingRemote || !fbReady[which]) return;
+  fbDirty[which] = true;
   fbSetStatus('busy', 'Zapis...');
   clearTimeout(fbTimers[which]);
   fbTimers[which] = setTimeout(() => fbPushNow(which), 350);
@@ -9354,25 +9646,112 @@ function fbSchedulePush(which) {
 function fbPushNow(which) {
   if (!fbDb || !fbUser) return;
   const docRef = fbDb.collection('dom').doc(which);
-  const dataObj = which === 'budget' ? state : (which === 'auto' ? autoState : orgState);
-  docRef.set({
-    payload: JSON.stringify(dataObj),
-    updatedBy: fbUser.email || '',
-    clientId: fbClientId,
-    updatedAt: Date.now()
-  }).then(() => {
+  const localData = which === 'budget' ? state : (which === 'auto' ? autoState : orgState);
+  const ts = Date.now();
+
+  fbDb.runTransaction(tx => {
+    return tx.get(docRef).then(snap => {
+      let toSave = localData;
+      if (snap.exists) {
+        const d = snap.data() || {};
+        if (typeof d.payload === 'string' && d.clientId && d.clientId !== fbClientId) {
+          try {
+            const remoteParsed = JSON.parse(d.payload);
+            if (which === 'budget') toSave = fbMergeBudgetPayload(localData, remoteParsed, false);
+            else if (which === 'auto') toSave = fbMergeAutoPayload(localData, remoteParsed, false);
+            else toSave = fbMergeOrganizerPayload(localData, remoteParsed, false);
+          } catch (e) {}
+        }
+      }
+      tx.set(docRef, {
+        payload: JSON.stringify(toSave),
+        updatedBy: fbUser.email || '',
+        updatedActor: fbGetActorLabel(),
+        clientId: fbClientId,
+        updatedAt: ts
+      });
+      return toSave;
+    });
+  }).then(mergedData => {
+    fbDirty[which] = false;
+    if (mergedData) {
+      fbApplyingRemote = true;
+      if (which === 'budget') {
+        state = mergedData;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      } else if (which === 'auto') {
+        autoState = mergedData;
+        try { localStorage.setItem(AUTO_STORAGE_KEY, JSON.stringify(autoState)); } catch (e) {}
+      } else {
+        orgState = mergedData;
+        try { localStorage.setItem(ORG_STORAGE_KEY, JSON.stringify(orgState)); } catch (e) {}
+      }
+      fbApplyingRemote = false;
+    }
     fbSetStatus('ok', 'Online');
   }).catch(err => {
-    console.error('Firestore write error:', err);
+    console.error('Firestore transaction write error:', err);
     fbSetStatus('err', 'Błąd');
     showToast('Błąd zapisu w chmurze - sprawdź sieć lub reguły');
   });
+}
+
+function fbApplyRemoteSnapshot(which, d) {
+  if (typeof d.payload !== 'string') return;
+  try {
+    const parsed = JSON.parse(d.payload);
+    fbApplyingRemote = true;
+    const preferRemote = !fbDirty[which];
+
+    if (which === 'budget') {
+      const prevProf = state.activeProfile;
+      const prevTheme = state.theme;
+      state = fbMergeBudgetPayload(state, parsed, preferRemote);
+      if (!preferRemote) {
+        state.activeProfile = prevProf;
+        state.theme = prevTheme;
+      }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    } else if (which === 'auto') {
+      const prevTab = autoState.activeTab;
+      const prevVeh = autoState.activeVehicleId;
+      autoState = fbMergeAutoPayload(autoState, parsed, preferRemote);
+      if (!preferRemote) {
+        autoState.activeTab = prevTab;
+        autoState.activeVehicleId = prevVeh;
+      }
+      try { localStorage.setItem(AUTO_STORAGE_KEY, JSON.stringify(autoState)); } catch (e) {}
+    } else {
+      const prevTab = orgState.activeTab;
+      const prevView = orgState.taskView;
+      const prevSearch = orgState.searchQuery;
+      const prevFilter = orgState.statusFilter;
+      orgState = fbMergeOrganizerPayload(orgState, parsed, preferRemote);
+      if (!preferRemote) {
+        orgState.activeTab = prevTab;
+        orgState.taskView = prevView;
+        orgState.searchQuery = prevSearch;
+        orgState.statusFilter = prevFilter;
+      }
+      try { localStorage.setItem(ORG_STORAGE_KEY, JSON.stringify(orgState)); } catch (e) {}
+    }
+
+    if (!fbIsUserTypingInForm()) {
+      renderAll();
+    }
+    fbApplyingRemote = false;
+    fbSetStatus('ok', 'Online');
+  } catch (e) {
+    fbApplyingRemote = false;
+    console.error('Parse remote payload error:', e);
+  }
 }
 
 function fbStartSync() {
   fbStopSync();
   if (!fbDb || !fbUser) return;
   fbSetStatus('busy', 'Łączenie...');
+  fbStartPresence();
 
   ['budget', 'organizer', 'auto'].forEach(which => {
     const docRef = fbDb.collection('dom').doc(which);
@@ -9384,35 +9763,12 @@ function fbStartSync() {
       }
       const d = snap.data() || {};
       fbReady[which] = true;
+      fbRemoteUpdatedAt[which] = Number(d.updatedAt || 0);
       if (d.clientId === fbClientId) {
         fbSetStatus('ok', 'Online');
         return;
       }
-      if (typeof d.payload === 'string') {
-        try {
-          const parsed = JSON.parse(d.payload);
-          fbApplyingRemote = true;
-          if (which === 'budget') {
-            state = { ...defaultState(), ...parsed };
-            if (Array.isArray(state.plans)) {
-              state.plans.forEach(p => { if (typeof p.linkedTransferId === 'undefined') p.linkedTransferId = null; });
-            }
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-          } else if (which === 'auto') {
-            autoState = { ...autoDefaultState(), ...parsed };
-            try { localStorage.setItem(AUTO_STORAGE_KEY, JSON.stringify(autoState)); } catch (e) {}
-          } else {
-            orgState = { ...orgDefaultState(), ...parsed };
-            try { localStorage.setItem(ORG_STORAGE_KEY, JSON.stringify(orgState)); } catch (e) {}
-          }
-          renderAll();
-          fbApplyingRemote = false;
-          fbSetStatus('ok', 'Online');
-        } catch (e) {
-          fbApplyingRemote = false;
-          console.error('Parse remote payload error:', e);
-        }
-      }
+      fbApplyRemoteSnapshot(which, d);
     }, err => {
       console.error('Firestore snapshot error:', err);
       fbSetStatus('err', 'Brak dostępu');
@@ -9423,6 +9779,9 @@ function fbStartSync() {
 }
 
 function fbStopSync() {
+  clearInterval(fbHeartbeatTimer);
+  fbHeartbeatTimer = null;
+  fbActiveEditingRecord = null;
   fbUnsubs.forEach(u => { try { u(); } catch (e) {} });
   fbUnsubs = [];
   fbReady.budget = false;
